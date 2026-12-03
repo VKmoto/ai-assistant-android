@@ -174,6 +174,10 @@ class SpeechRecognizerManager(
         val mode = settingsRepository.getSttMode()
         if (mode == SttMode.PARAKEET && modelManager.isModelDownloaded()) {
             scope.launch(Dispatchers.IO) {
+                // Прогрев не срочный: Parakeet и VAD — это десятки мегабайт с диска,
+                // и на холодном старте они отбирали IO у первого кадра (2026-12-03).
+                // startListening всё равно инициализирует их сам, если не успели.
+                kotlinx.coroutines.delay(2_500)
                 initVad()
                 initOfflineRecognizer()
             }

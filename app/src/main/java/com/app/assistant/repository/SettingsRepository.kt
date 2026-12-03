@@ -13,14 +13,34 @@ class SettingsRepository(
     private val sharedPreferences: SharedPreferences =
         context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
 
-    private val securedPreferences: SharedPreferences =
-        EncryptedSharedPreferences.create(
-            "secure_prefs",
-            MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
-            context.applicationContext,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
+    /**
+     * Шифрованные настройки открываются ЛЕНИВО и один раз на процесс.
+     *
+     * Раньше здесь был `by EncryptedSharedPreferences.create(...)`: каждое создание
+     * SettingsRepository (а их на холодном старте три — фабрика ViewModel, TTS-селектор
+     * и распознаватель речи) открывало Keystore и перечитывало файл. Keystore на первом
+     * обращении поднимает криптопровайдер — это десятки-сотни миллисекунд, и всё это
+     * лежало на главном потоке до первой отрисовки (жалоба 2026-12-03: загрузка до 7 с).
+     *
+     * Плюс общий кэш: экземпляров много, файл один, и второй-третий открывать незачем.
+     */
+    private val securedPreferences: SharedPreferences by lazy { secured(context.applicationContext) }
+
+    private companion object {
+        @Volatile
+        private var securedCache: SharedPreferences? = null
+
+        fun secured(context: Context): SharedPreferences =
+            securedCache ?: synchronized(this) {
+                securedCache ?: EncryptedSharedPreferences.create(
+                    "secure_prefs",
+                    MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+                    context,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+                ).also { securedCache = it }
+            }
+    }
 
     fun getIsTranslationEnabled(): Boolean = sharedPreferences.getBoolean("is_translation_enabled", false)
 

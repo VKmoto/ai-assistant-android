@@ -7,6 +7,7 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.text.textclassifier.TextClassifier
 import com.google.mediapipe.tasks.text.textclassifier.TextClassifierResult
 import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 class TextClassifierHelper(
     var currentModel: String = MOBILEBERT,
@@ -16,10 +17,17 @@ class TextClassifierHelper(
     private lateinit var textClassifier: TextClassifier
     private val executor = ScheduledThreadPoolExecutor(1)
 
+    /**
+     * Модель грузится ОТЛОЖЕННО, а не на старте приложения.
+     *
+     * `model.tflite` весит 26 МБ и на первом запуске читается из APK: эта работа
+     * конкурировала за диск и CPU с первой отрисовкой экрана (жалоба владельца
+     * 2026-12-03: холодный старт до 7 секунд). Классификация нужна только когда
+     * пользователь уже пишет агенту, поэтому загрузку откладываем на 4 секунды —
+     * к первому сообщению модель обычно готова, а старт остаётся лёгким.
+     */
     init {
-        executor.execute {
-            initClassifier()
-        }
+        executor.schedule({ runCatching { initClassifier() } }, 4, TimeUnit.SECONDS)
     }
 
     fun initClassifier() {

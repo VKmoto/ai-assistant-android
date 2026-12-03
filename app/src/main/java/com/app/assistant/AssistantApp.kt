@@ -21,8 +21,13 @@ class AssistantApp : Application() {
     override fun onCreate() {
         super.onCreate()
         // Локальные напоминания: WorkManager просыпается раз в 15 минут и забирает
-        // due-напоминания из bbx-tasks. Планируем один раз при старте приложения.
-        runCatching { com.app.assistant.tasks.ReminderScheduler.ensureScheduled(this) }
+        // due-напоминания из bbx-tasks. Планируем один раз при старте — но В ФОНЕ:
+        // getInstance/enqueue трогают диск, а Application.onCreate идёт до первого кадра
+        // и не должен ждать ничего, что не нужно экрану (замер 2026-12-03: холодный
+        // старт до 7 с).
+        Thread {
+            runCatching { com.app.assistant.tasks.ReminderScheduler.ensureScheduled(this) }
+        }.apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             // Сеть на главном потоке Android запрещает (NetworkOnMainThreadException),

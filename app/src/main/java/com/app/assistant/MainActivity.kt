@@ -206,6 +206,10 @@ class MainActivity : ComponentActivity() {
                 }
             )
         }
+        // Точка отсчёта для будущих замеров: Android сам записывает «fully drawn» в
+        // системный лог, и по нему видно, сколько реально длится холодный старт —
+        // без догадок и без профилировщика на телефоне.
+        window.decorView.post { runCatching { reportFullyDrawn() } }
     }
 
     override fun onStart() {
