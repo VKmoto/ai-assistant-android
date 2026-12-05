@@ -18,6 +18,8 @@ class NativeTtsManager(
     /** Голос текущего ответа (префикс «[Имя]» приходит только в первом предложении). */
     private var responseVoiceId: String? = null
     private var isInitialized = false
+    /** Режим аудио до озвучки (см. TtsAudioRoute): вернём, когда договорим. */
+    private var routeSaved: Int? = null
 
     // Track active/queued utterances to prevent premature transition to LISTENING state
     private val activeUtterances = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
@@ -38,6 +40,8 @@ class NativeTtsManager(
                     override fun onDone(utteranceId: String?) {
                         utteranceId?.let { activeUtterances.remove(it) }
                         if (activeUtterances.isEmpty()) {
+                            TtsAudioRoute.exit(context, routeSaved)
+                            routeSaved = null
                             onSpeakingStateChanged(false)
                         }
                     }
@@ -46,6 +50,8 @@ class NativeTtsManager(
                     override fun onError(utteranceId: String?) {
                         utteranceId?.let { activeUtterances.remove(it) }
                         if (activeUtterances.isEmpty()) {
+                            TtsAudioRoute.exit(context, routeSaved)
+                            routeSaved = null
                             onSpeakingStateChanged(false)
                         }
                     }
@@ -53,6 +59,8 @@ class NativeTtsManager(
                     override fun onStop(utteranceId: String?, interrupted: Boolean) {
                         utteranceId?.let { activeUtterances.remove(it) }
                         if (activeUtterances.isEmpty()) {
+                            TtsAudioRoute.exit(context, routeSaved)
+                            routeSaved = null
                             onSpeakingStateChanged(false)
                         }
                     }
@@ -139,6 +147,7 @@ class NativeTtsManager(
         val utteranceId = "tts_utterance_id_${System.currentTimeMillis()}"
         activeUtterances.add(utteranceId)
 
+        if (routeSaved == null) routeSaved = TtsAudioRoute.enter(context)
         val result = tts.speak(text, mode, null, utteranceId)
         if (result != TextToSpeech.SUCCESS) {
             activeUtterances.remove(utteranceId)
@@ -149,6 +158,8 @@ class NativeTtsManager(
     }
 
     override fun stop() {
+        TtsAudioRoute.exit(context, routeSaved)
+        routeSaved = null
         synchronized(pendingUtterances) {
             pendingUtterances.clear()
         }

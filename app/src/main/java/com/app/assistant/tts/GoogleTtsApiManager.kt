@@ -181,6 +181,9 @@ class GoogleTtsApiManager(
             val minBufferSize = AudioTrack.getMinBufferSize(sampleRate, channelConfig, audioFormat)
             
             val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            // Медиа-маршрут на время воспроизведения: пока микрофон слушает, система
+            // держит разговорный режим и звук уходит из колонки в телефон.
+            val routeSaved = TtsAudioRoute.enter(context)
             // Озвучка — это МЕДИА, а не телефонный разговор: MODE_IN_COMMUNICATION включается
             // нашим же распознаванием речи, и звук уходил в «разговорный» маршрут — на
             // Bluetooth-колонке (A2DP) его не было слышно вовсе (жалоба 2026-12-05).
@@ -276,6 +279,7 @@ class GoogleTtsApiManager(
             } catch (e: Exception) {
                 Log.e("GoogleTtsApiManager", "Error decoding/playing stream", e)
             } finally {
+                TtsAudioRoute.exit(context, routeSaved)
                 try {
                     audioTrack.stop()
                     audioTrack.flush()

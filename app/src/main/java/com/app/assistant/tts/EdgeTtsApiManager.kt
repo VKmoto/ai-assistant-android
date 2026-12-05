@@ -234,6 +234,9 @@ class EdgeTtsApiManager(
             val minBufferSize = AudioTrack.getMinBufferSize(sampleRate, channelConfig, audioFormat)
             
             val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            // На время воспроизведения — медиа-маршрут (см. TtsAudioRoute): иначе звук
+            // уходит в «разговорное» устройство, пока микрофон слушает.
+            val routeSaved = TtsAudioRoute.enter(context)
             // Озвучка — это МЕДИА, а не телефонный разговор: MODE_IN_COMMUNICATION включается
             // нашим же распознаванием речи, и звук уходил в «разговорный» маршрут — на
             // Bluetooth-колонке (A2DP) его не было слышно вовсе (жалоба 2026-12-05).
@@ -338,6 +341,7 @@ class EdgeTtsApiManager(
             } catch (e: Exception) {
                 Log.e("EdgeTtsApiManager", "Error decoding/playing stream", e)
             } finally {
+                TtsAudioRoute.exit(context, routeSaved)
                 try {
                     audioTrack.stop()
                     audioTrack.flush()

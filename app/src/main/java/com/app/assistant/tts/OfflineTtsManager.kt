@@ -239,6 +239,9 @@ class OfflineTtsManager(
         playbackJob = scope.launch {
             var activeTrack: AudioTrack? = null
             var currentSampleRate = 0
+            // Пока звучим — медиа-маршрут: распознавание речи держит разговорный
+            // режим, из-за которого звук уходил в динамик телефона, а не в колонку.
+            var routeSaved: Int? = null
 
             try {
                 while (coroutineContext.isActive) {
@@ -247,6 +250,7 @@ class OfflineTtsManager(
                     updateSpeakingState()
 
                     if (activeTrack == null || currentSampleRate != audio.sampleRate) {
+                        if (routeSaved == null) routeSaved = TtsAudioRoute.enter(context)
                         activeTrack?.let {
                             try { it.stop(); it.release() } catch (e: Exception) {}
                         }
@@ -305,6 +309,8 @@ class OfflineTtsManager(
                                 activeTrack.stop()
                                 activeTrack.release()
                             } catch (e: Exception) {}
+                            TtsAudioRoute.exit(context, routeSaved)
+                            routeSaved = null
                             activeTrack = null
                             audioTrack = null
                             isPlaying = false
