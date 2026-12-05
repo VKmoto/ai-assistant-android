@@ -57,7 +57,12 @@ object SpeechTextNormalizer {
     // это осмысленная запятая («путь C:, Windows»), иначе теряется пауза.
     private val SPACE_AFTER_OPEN = Regex("""(^|[.!?;])\s*,""")
 
-    fun normalize(input: String): String {
+    /**
+     * @param strongPauses для Piper/sherpa: тире, скобки и многоточие превращаются в
+     *   ТОЧКУ, а не в запятую. Piper — VITS без SSML, паузу он делает по пунктуации,
+     *   и на запятой она короче, чем нужно для смысловой паузы (жалоба 2026-12-05).
+     */
+    fun normalize(input: String, strongPauses: Boolean = false): String {
         if (input.isBlank()) return ""
         var text = input
 
@@ -78,8 +83,9 @@ object SpeechTextNormalizer {
         text = text.replace("+", " плюс ")
         text = text.replace("=", " равно ")
 
-        text = text.replace("\\", ", ")
-        text = PAUSE_CHARS.replace(text, ", ")
+        val pauseMark = if (strongPauses) ". " else ", "
+        text = text.replace("\\", pauseMark)
+        text = PAUSE_CHARS.replace(text, pauseMark)
         text = JUNK.replace(text, "")
 
         text = REPEATED.replace(text, "$1")

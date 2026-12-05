@@ -45,7 +45,12 @@ class TtsEngineSelector(
         // словами («кавычка», «слеш», «звёздочка»), превращаем в паузы или убираем ДО
         // выбора режима. Иначе каждая ветка ниже ведёт себя по-своему: Edge чистит
         // кавычки, а Piper/Google/Native не чистят ничего.
-        val speakable = com.app.assistant.util.SpeechTextNormalizer.normalize(text)
+        // У Piper (sherpa, VITS) нет SSML: паузы он делает по пунктуации, поэтому
+        // для офлайна тире/скобки/многоточие становятся точками (сильнее пауза).
+        val speakable = com.app.assistant.util.SpeechTextNormalizer.normalize(
+            text,
+            strongPauses = mode == TtsMode.OFFLINE,
+        )
         if (speakable.isEmpty()) {
             com.app.assistant.util.TtsTrace.add(
                 "selector",

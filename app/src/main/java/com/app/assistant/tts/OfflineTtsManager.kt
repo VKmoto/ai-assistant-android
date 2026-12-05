@@ -132,7 +132,10 @@ class OfflineTtsManager(
                     numThreads = 2,
                     debug = false,
                 ),
-                maxNumSentences = 1,
+                maxNumSentences = 4,
+                // Вес пауз между предложениями: sherpa-onnx вставляет тишину сам, но по
+                // умолчанию (0.2) она короче, чем нужно для речи. 0.6 — пауза слышна.
+                silenceScale = 0.6f,
             )
             // JNI принимает AssetManager=null при абсолютных путях.
             val tts = OfflineTts(null, config)
@@ -204,7 +207,20 @@ class OfflineTtsManager(
                             val clamped = Math.max(-1.0f, Math.min(1.0f, sample))
                             shortSamples[i] = (clamped * 32767.0f).toInt().toShort()
                         }
-                        audioQueue.send(GeneratedAudio(shortSamples, sampleRate))
+                        // Хвостовая пауза: ответ приходит к нам ПОФРАЗНО (стриминг режет
+                        // его на предложения), а блоки воспроизводятся встык — паузы на
+                        // точке не было вовсе. Нули в конце блока дают её без задержек
+                        // в очереди: точка/!/? — 450 мс, запятая — 220, прочее — 150.
+                        val pauseMs = when (cleanedText.lastOrNull()) {
+                            '.', '!', '?' -> 450
+                            ',', ';', ':' -> 220
+                            else -> 150
+                        }
+                        val pad = (sampleRate * pauseMs / 1000).coerceAtLeast(0)
+                        val padded = ShortArray(shortSamples.size + pad)
+                        shortSamples.copyInto(padded)
+                        com.app.assistant.util.TtsTrace.add("offline", "pause ${pauseMs}ms")
+                        audioQueue.send(GeneratedAudio(padded, sampleRate))
                     }
                 } catch (e: CancellationException) {
                     break
