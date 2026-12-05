@@ -53,7 +53,9 @@ object SpeechTextNormalizer {
     private val REPEATED = Regex("""([,.;:!?])(?:\s*\1)+""")
     private val SPACE_BEFORE_PUNCT = Regex("""\s+([,.;:!?])""")
     private val SPACES = Regex("""\s+""")
-    private val SPACE_AFTER_OPEN = Regex("""(^|[.!?;:])\s*,""")
+    // Запятая сразу после точки/!/?/; — мусор («. ,»). После двоеточия её НЕ трогаем:
+    // это осмысленная запятая («путь C:, Windows»), иначе теряется пауза.
+    private val SPACE_AFTER_OPEN = Regex("""(^|[.!?;])\s*,""")
 
     fun normalize(input: String): String {
         if (input.isBlank()) return ""
