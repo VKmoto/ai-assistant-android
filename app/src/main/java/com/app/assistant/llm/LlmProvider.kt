@@ -227,12 +227,7 @@ enum class LlmProvider(
         displayName = "Custom Config",
         defaultUrl = "https://api.example.com/v1/chat/completions",
         defaultModel = "custom-model",
-        // Список по умолчанию, пока сервер не ответил: наш стек — neuraldeep
-        // (подписка, RU, без Tor), поэтому его модели идут первыми.
-        suggestedModels = listOf(
-            "qwen4-35b-a3b",
-            "qwen3.8-27b",
-        ),
+        suggestedModels = emptyList(),
         config = LlmConfig(
             url = "https://api.example.com/v1/chat/completions",
             headers = mapOf(

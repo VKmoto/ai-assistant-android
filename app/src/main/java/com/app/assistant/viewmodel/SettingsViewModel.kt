@@ -573,12 +573,7 @@ class SettingsViewModel(
                     updateLlmCustomAssistantRole(detected.assistantRole)
 
                     if (detected.availableModels.isNotEmpty()) {
-                        _fetchedModels.value = _fetchedModels.value + (
-                            LlmProvider.CUSTOM to com.app.assistant.llm.ModelOrdering.neuraldeepFirst(
-                                detected.availableModels,
-                                providerIsCustom = true,
-                            )
-                        )
+                        _fetchedModels.value = _fetchedModels.value + (LlmProvider.CUSTOM to detected.availableModels)
                         val currentModel = loadLlmModel()
                         if (currentModel.isBlank() || currentModel == LlmProvider.CUSTOM.defaultModel || !detected.availableModels.contains(currentModel)) {
                             val selectedModel = detected.availableModels.first()
@@ -808,12 +803,7 @@ class SettingsViewModel(
                     customHeaders = customHeaders
                 )
                 if (models.isNotEmpty()) {
-                    // Модели neuraldeep — вверху списка: на них владелец и работает.
-                    val ordered = com.app.assistant.llm.ModelOrdering.neuraldeepFirst(
-                        models,
-                        providerIsCustom = provider == LlmProvider.CUSTOM,
-                    )
-                    _fetchedModels.value = _fetchedModels.value + (provider to ordered)
+                    _fetchedModels.value = _fetchedModels.value + (provider to models)
                 } else {
                     _modelFetchError.value = "No models returned from API."
                 }
