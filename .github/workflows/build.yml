@@ -26,6 +26,10 @@ jobs:
         run: |
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           ls -l "$RUNNER_TEMP/release.jks"
+      # Тесты — до сборки: нормализатор озвучки и разбор LLM проверяются обычным JUnit,
+      # и падение теста должно останавливать релиз, а не всплывать на телефоне.
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest
       - name: Build Release APK
         env:
           # app/build.gradle.kts already reads exactly these four variables and

@@ -32,14 +32,35 @@ class TtsEngineSelector(
 
     override fun speak(text: String, queueMode: Int, voiceIdOverride: String?) {
         val mode = settingsRepository.getTtsMode()
-        
+
+        // Одна точка нормализации для всех движков: символы, которые синтезатор читает
+        // словами («кавычка», «слеш», «звёздочка»), превращаем в паузы или убираем ДО
+        // выбора режима. Иначе каждая ветка ниже ведёт себя по-своему: Edge чистит
+        // кавычки, а Piper/Google/Native не чистят ничего.
+        val speakable = com.app.assistant.util.SpeechTextNormalizer.normalize(text)
+        if (speakable.isEmpty()) {
+            com.app.assistant.util.TtsTrace.add(
+                "selector",
+                "skip: nothing to speak after normalization (len=${text.length})",
+            )
+            if (queueMode == TtsManager.QUEUE_FLUSH) {
+                nativeTtsManager?.stop()
+                offlineTtsManager?.stop()
+                apiTtsManager?.stop()
+            }
+            return
+        }
+
         if (queueMode == TtsManager.QUEUE_FLUSH) {
             nativeTtsManager?.stop()
             offlineTtsManager?.stop()
             apiTtsManager?.stop()
         }
 
-        com.app.assistant.util.TtsTrace.add("selector", "speak mode=$mode len=${text.length} override=${voiceIdOverride ?: "-"}")
+        com.app.assistant.util.TtsTrace.add(
+            "selector",
+            "speak mode=$mode len=${text.length}->${speakable.length} override=${voiceIdOverride ?: "-"}",
+        )
         when (mode) {
             TtsMode.OFFLINE -> {
                 // Не полагаемся только на «файл модели есть»: native-движок может не
@@ -53,17 +74,17 @@ class TtsEngineSelector(
                     (offline.ensureVoiceReady(voiceId) || offline.ensureAnyReady())
                 com.app.assistant.util.TtsTrace.add("selector", "mode=OFFLINE voice=$voiceId ready=$ready len=${text.length}")
                 if (ready) {
-                    offline.speak(text, queueMode, voiceIdOverride)
+                    offline.speak(speakable, queueMode, voiceIdOverride)
                 } else {
                     android.util.Log.w("TtsEngineSelector", "Offline voice unavailable, falling back to API/Native")
-                    getApiTtsManager().speak(text, queueMode, voiceIdOverride)
+                    getApiTtsManager().speak(speakable, queueMode, voiceIdOverride)
                 }
             }
             TtsMode.API -> {
-                getApiTtsManager().speak(text, queueMode, voiceIdOverride)
+                getApiTtsManager().speak(speakable, queueMode, voiceIdOverride)
             }
             else -> {
-                getNativeTtsManager().speak(text, queueMode)
+                getNativeTtsManager().speak(speakable, queueMode)
             }
         }
     }
