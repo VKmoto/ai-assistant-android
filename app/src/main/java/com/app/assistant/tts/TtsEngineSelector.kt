@@ -49,6 +49,25 @@ class TtsEngineSelector(
         // для офлайна тире/скобки/многоточие становятся точками (сильнее пауза).
         // Нормализатор не должен ронять озвучку: если на конкретной прошивке regex
         // поведёт себя иначе, читаем исходный текст, но говорим.
+        // Голос выбираем по ОРИГИНАЛЬНОМУ тексту: префикс «[Имя]» — единственный признак
+        // агента, а нормализатор ниже превращает скобки в паузу (запятую). Раньше
+        // порядок был обратный, и голос агента терялся: приветствие звучало женским
+        // (override), а ответ — дефолтным мужским (2026-12-05).
+        val engineForVoice = when (mode) {
+            TtsMode.OFFLINE -> TtsEngine.PIPER
+            TtsMode.API -> if (
+                com.app.assistant.config.SpeechConfig.ACTIVE_TTS_PROVIDER ==
+                com.app.assistant.config.TtsApiProvider.GOOGLE_TTS
+            ) {
+                TtsEngine.GOOGLE
+            } else {
+                TtsEngine.EDGE
+            }
+            else -> TtsEngine.NATIVE
+        }
+        val resolvedVoice = voiceIdOverride
+            ?: runCatching { settingsRepository.voiceIdForText(text, engineForVoice) }.getOrNull()
+
         val speakable = runCatching {
             com.app.assistant.util.SpeechTextNormalizer.normalize(
                 text,
@@ -79,7 +98,7 @@ class TtsEngineSelector(
 
         com.app.assistant.util.TtsTrace.add(
             "selector",
-            "speak mode=$mode len=${text.length}->${speakable.length} override=${voiceIdOverride ?: "-"}",
+            "speak mode=$mode len=${text.length}->${speakable.length} voice=${resolvedVoice ?: "default"}",
         )
         when (mode) {
             TtsMode.OFFLINE -> {
@@ -89,22 +108,22 @@ class TtsEngineSelector(
                 // синхронно и падаем на облачный/системный голос — лучше чужой голос,
                 // чем молчание.
                 val offline = getOfflineTtsManager()
-                val voiceId = voiceIdOverride ?: settingsRepository.voiceIdForText(text, TtsEngine.PIPER)
+                val voiceId = resolvedVoice ?: settingsRepository.getDefaultVoice(TtsEngine.PIPER)
                 val ready = isOfflineModelInstalled() &&
                     (offline.ensureVoiceReady(voiceId) || offline.ensureAnyReady())
                 com.app.assistant.util.TtsTrace.add("selector", "mode=OFFLINE voice=$voiceId ready=$ready len=${text.length}")
                 if (ready) {
-                    offline.speak(speakable, queueMode, voiceIdOverride)
+                    offline.speak(speakable, queueMode, voiceId)
                 } else {
                     android.util.Log.w("TtsEngineSelector", "Offline voice unavailable, falling back to API/Native")
-                    getApiTtsManager().speak(speakable, queueMode, voiceIdOverride)
+                    getApiTtsManager().speak(speakable, queueMode, voiceId)
                 }
             }
             TtsMode.API -> {
-                getApiTtsManager().speak(speakable, queueMode, voiceIdOverride)
+                getApiTtsManager().speak(speakable, queueMode, resolvedVoice)
             }
             else -> {
-                getNativeTtsManager().speak(speakable, queueMode)
+                getNativeTtsManager().speak(speakable, queueMode, resolvedVoice)
             }
         }
     }

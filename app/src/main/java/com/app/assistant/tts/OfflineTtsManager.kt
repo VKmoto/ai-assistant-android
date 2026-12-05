@@ -73,14 +73,34 @@ class OfflineTtsManager(
     private var responseVoiceId: String? = null
 
     private fun resolveResponseVoice(item: SpeechItem): String {
-        item.voiceIdOverride?.let { responseVoiceId = it; return it }
+        item.voiceIdOverride?.let {
+            responseVoiceId = it
+            com.app.assistant.util.TtsTrace.add("offline", "voice=override $it")
+            return it
+        }
+        // Префикс «[Имя]» есть только у ПЕРВОЙ фразы ответа. Если первая фраза почему-то
+        // пришла без него (роутер обрезал, канал voice), ответ звучал дефолтным мужским
+        // голосом (жалоба 2026-12-05). Тогда берём голос выбранного агента.
         val name = VoiceResolver.agentName(item.text)
         if (name != null) {
             val id = settingsRepository.voiceIdForText(item.text, TtsEngine.PIPER)
             responseVoiceId = id
+            com.app.assistant.util.TtsTrace.add("offline", "voice=prefix $name→$id")
             return id
         }
-        return responseVoiceId ?: settingsRepository.getDefaultVoice(TtsEngine.PIPER)
+        responseVoiceId?.let {
+            com.app.assistant.util.TtsTrace.add("offline", "voice=keep $it")
+            return it
+        }
+        val selected = settingsRepository.getSelectedAgent()
+        settingsRepository.voiceIdForAgentName(selected, TtsEngine.PIPER)?.let {
+            responseVoiceId = it
+            com.app.assistant.util.TtsTrace.add("offline", "voice=selected $selected→$it")
+            return it
+        }
+        val fallbackVoice = settingsRepository.getDefaultVoice(TtsEngine.PIPER)
+        com.app.assistant.util.TtsTrace.add("offline", "voice=default $fallbackVoice")
+        return fallbackVoice
     }
 
     private fun speakViaFallback(text: String, voiceId: String) {
