@@ -457,16 +457,31 @@ class MainActivity : ComponentActivity() {
      * Сравнение нормализованное и только по вхождению: «Поняла, Капитан» из динамика
      * должно отбрасываться, а настоящая короткая команда («Док») — проходить.
      */
+    /**
+     * Эхо собственной озвучки.
+     *
+     * Сравниваем не с последним ответом в чате (он мог ещё не сохраниться, а эхо приходит
+     * с ошибками распознавания), а с тем, что мы РЕАЛЬНО произнесли, по пересечению слов:
+     * «уточняє» вместо «уточняю» — это то же самое эхо. Окно — 12 секунд: дольше человек
+     * уже говорит сам, а не слушает колонку.
+     */
     private fun isEchoOfLastAnswer(recognized: String): Boolean {
-        val spoken = recognized.trim().lowercase().replace(Regex("[^а-яa-z0-9 ]"), " ")
-            .replace(Regex("\\s+"), " ").trim()
-        if (spoken.length < 6) return false
-        val answer = viewModel.chatList.lastOrNull { !it.isMe }?.text ?: return false
-        val normalized = answer.lowercase().replace(Regex("[^а-яa-z0-9 ]"), " ")
-            .replace(Regex("\\s+"), " ").trim()
-        if (normalized.isEmpty()) return false
-        return normalized.contains(spoken) || (spoken.length > 12 && spoken.contains(normalized.take(40)))
+        val spokenWords = wordsOf(recognized)
+        if (spokenWords.size < 2) return false
+        if (System.currentTimeMillis() - viewModel.lastSpokenAtMs > 12_000L) return false
+        val saidWords = wordsOf(viewModel.lastSpokenText)
+        if (saidWords.isEmpty()) return false
+        val overlap = spokenWords.count { saidWords.contains(it) }
+        return overlap.toFloat() / spokenWords.size >= 0.5f
     }
+
+    private fun wordsOf(text: String): List<String> =
+        text.lowercase()
+            .replace(Regex("[^а-яa-z0-9 ]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .split(" ")
+            .filter { it.length >= 3 }
 
     private fun startSpeechRecognition(isHandsFree: Boolean = false) {
         // Пока TTS говорит, новый цикл слушания не начинаем: иначе микрофон ловит

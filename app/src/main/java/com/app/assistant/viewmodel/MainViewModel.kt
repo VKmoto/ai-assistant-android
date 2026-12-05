@@ -899,7 +899,24 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Что и когда мы последний раз произносили.
+     *
+     * Нужно для фильтра эха: колонка играет громко, микрофон слышит её, и распознанный
+     * текст приходит как новый вопрос. Сравнение с последним ОТВЕТОМ в чате не работало:
+     * эхо — это фрагмент с ошибками распознавания, а ответ мог ещё не попасть в чат.
+     */
+    @Volatile
+    var lastSpokenText: String = ""
+        private set
+
+    @Volatile
+    var lastSpokenAtMs: Long = 0L
+        private set
+
     internal fun speakResponse(plaintext: String, queueMode: Int = 0) {
+        lastSpokenText = plaintext
+        lastSpokenAtMs = System.currentTimeMillis()
         com.app.assistant.util.TtsTrace.add("vm", "speak len=${plaintext.length} q=$queueMode head=${plaintext.take(30)}")
         viewModelScope.launch {
             _uiEvent.send(UIEvent.SpeakText(plaintext, queueMode))
