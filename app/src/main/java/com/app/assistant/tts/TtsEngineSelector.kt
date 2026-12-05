@@ -47,10 +47,17 @@ class TtsEngineSelector(
         // кавычки, а Piper/Google/Native не чистят ничего.
         // У Piper (sherpa, VITS) нет SSML: паузы он делает по пунктуации, поэтому
         // для офлайна тире/скобки/многоточие становятся точками (сильнее пауза).
-        val speakable = com.app.assistant.util.SpeechTextNormalizer.normalize(
-            text,
-            strongPauses = mode == TtsMode.OFFLINE,
-        )
+        // Нормализатор не должен ронять озвучку: если на конкретной прошивке regex
+        // поведёт себя иначе, читаем исходный текст, но говорим.
+        val speakable = runCatching {
+            com.app.assistant.util.SpeechTextNormalizer.normalize(
+                text,
+                strongPauses = mode == TtsMode.OFFLINE,
+            )
+        }.getOrElse {
+            com.app.assistant.util.TtsTrace.add("selector", "normalize failed: ${it.message}")
+            text
+        }
         if (speakable.isEmpty()) {
             com.app.assistant.util.TtsTrace.add(
                 "selector",

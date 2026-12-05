@@ -296,7 +296,26 @@ class MainActivity : ComponentActivity() {
                         // Нейтральное приветствие — один раз при включении режима, без
                         // обращения: «Секунду, уточняю» владелец попросил убрать, а тишина
                         // в начале разговора выглядит как «не слышит».
-                        if (justEntered) speakHandsFreeGreeting()
+                        if (justEntered) {
+                            com.app.assistant.util.TtsTrace.add("activity", "hands-free enter")
+                            // Диагностика отправляется ДО озвучки: если приложение падает
+                            // в момент старта режима, в журнале останется хотя бы факт
+                            // входа, и будет видно, на чём именно оборвалось.
+                            lifecycleScope.launch {
+                                com.app.assistant.util.TtsDiagnosticsSender.send(
+                                    com.app.assistant.viewmodel.MainViewModelFactory.okHttpClient,
+                                    com.app.assistant.repository.SettingsRepository(applicationContext),
+                                    "hands-free enter",
+                                )
+                            }
+                            runCatching { speakHandsFreeGreeting() }
+                                .onFailure {
+                                    com.app.assistant.util.TtsTrace.add(
+                                        "activity",
+                                        "greeting failed: ${it.message}",
+                                    )
+                                }
+                        }
                         if (::speechRecognizerManager.isInitialized && !speechRecognizerManager.isListeningActive()) {
                             startSpeechRecognition(isHandsFree = true)
                         }

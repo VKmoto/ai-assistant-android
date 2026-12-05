@@ -496,6 +496,12 @@ class SpeechRecognizerManager(
      * (жалоба 2026-12-05). Если BT-микрофона нет — работает микрофон телефона.
      */
     private fun enableBluetoothMicIfAvailable() {
+        runCatching { enableBluetoothMicIfAvailableUnsafe() }.onFailure {
+            com.app.assistant.util.TtsTrace.add("route", "enabling mic route failed: ${it.message}")
+        }
+    }
+
+    private fun enableBluetoothMicIfAvailableUnsafe() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
