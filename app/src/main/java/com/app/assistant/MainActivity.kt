@@ -316,7 +316,15 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                         }
-                        if (::speechRecognizerManager.isInitialized && !speechRecognizerManager.isListeningActive()) {
+                        // После приветствия слушание НЕ стартуем: TTS ещё не поднялся,
+                        // isSpeaking() = false, и следующий вызов успевал остановить
+                        // озвучку из очереди — приветствие пропадало или обрывалось на
+                        // половине (2026-12-05). Слушание начнёт resumeHandsFreeListening
+                        // после окончания речи (пауза 600 мс).
+                        if (!justEntered &&
+                            ::speechRecognizerManager.isInitialized &&
+                            !speechRecognizerManager.isListeningActive()
+                        ) {
                             startSpeechRecognition(isHandsFree = true)
                         }
                     } else {
@@ -538,7 +546,10 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        if (textToSpeechManager.isSpeaking()) {
+        // В hands-free TTS не обрываем: если он ещё говорит — выходим выше, а если уже
+        // договорил, останавливать нечего. Принудительный stop() здесь съедал
+        // только что поставленное в очередь приветствие.
+        if (!isHandsFree && textToSpeechManager.isSpeaking()) {
             textToSpeechManager.stop()
         }
 
