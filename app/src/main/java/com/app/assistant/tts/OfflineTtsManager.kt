@@ -381,7 +381,10 @@ class OfflineTtsManager(
                     isBoundary = true
                 } else {
                     val nextChar = text[i + 1]
-                    if (nextChar.isWhitespace()) {
+                    // Границу предложения не должен решать пробел: LLM часто пишет
+                    // «врачу.Что» вплотную, и такой кусок уходил в Piper одним блоком
+                    // без паузы (2026-12-05). Буква сразу после знака — тоже граница.
+                    if (nextChar.isWhitespace() || nextChar.isLetter()) {
                         isBoundary = true
                     }
                 }

@@ -49,6 +49,12 @@ object SpeechTextNormalizer {
     /** После всех замен остаётся только мусор: эмодзи, пиктограммы, прочие знаки. */
     private val JUNK = Regex("""[^\p{L}\p{N}\s.,!?:;\-]""")
 
+    /**
+     * Точка вплотную к следующему слову («врачу.Что»): для синтезатора это не граница
+     * предложения, и паузы не будет. Перед цифрой не трогаем — «3.5» это число.
+     */
+    private val GLUED_SENTENCE = Regex("""([.!?,;:])(?=\p{L})""")
+
     /** Схлопывание повторов и пробелов перед пунктуацией. */
     private val REPEATED = Regex("""([,.;:!?])(?:\s*\1)+""")
     private val SPACE_BEFORE_PUNCT = Regex("""\s+([,.;:!?])""")
@@ -88,6 +94,7 @@ object SpeechTextNormalizer {
         text = PAUSE_CHARS.replace(text, pauseMark)
         text = JUNK.replace(text, "")
 
+        text = GLUED_SENTENCE.replace(text, "$1 ")
         text = REPEATED.replace(text, "$1")
         text = SPACE_AFTER_OPEN.replace(text, "$1 ")
         text = SPACE_BEFORE_PUNCT.replace(text, "$1")
