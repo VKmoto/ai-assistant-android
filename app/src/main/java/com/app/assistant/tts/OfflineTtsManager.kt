@@ -88,7 +88,8 @@ class OfflineTtsManager(
             context,
             settingsRepository,
             com.app.assistant.viewmodel.MainViewModelFactory.okHttpClient,
-        ) {}.also { fallbackApi = it }
+            onSpeakingStateChanged = {},
+        ).also { fallbackApi = it }
         engine.speak(text, TtsManager.QUEUE_ADD, voiceId)
     }
 

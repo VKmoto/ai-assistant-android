@@ -358,7 +358,8 @@ class SettingsViewModel(
                 val edge = previewEdge ?: com.app.assistant.tts.EdgeTtsApiManager(
                     settingsRepository.context, settingsRepository,
                     com.app.assistant.viewmodel.MainViewModelFactory.okHttpClient,
-                ) {}.also { previewEdge = it }
+                    onSpeakingStateChanged = {},
+                ).also { previewEdge = it }
                 edge.speak(text, com.app.assistant.tts.TtsManager.QUEUE_FLUSH, voiceId)
             } else if (engine == com.app.assistant.tts.TtsEngine.GOOGLE) {
                 val google = com.app.assistant.tts.GoogleTtsApiManager(
@@ -385,7 +386,8 @@ class SettingsViewModel(
                 settingsRepository.context,
                 settingsRepository,
                 okHttpClient,
-            ) {}.also { previewEdge = it }
+                onSpeakingStateChanged = {},
+            ).also { previewEdge = it }
             engine.speak(text, com.app.assistant.tts.TtsManager.QUEUE_FLUSH, voiceId)
         }
     }
