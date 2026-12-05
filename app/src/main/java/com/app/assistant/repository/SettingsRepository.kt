@@ -302,6 +302,19 @@ class SettingsRepository(
     fun getAgentVoices(engine: com.app.assistant.tts.TtsEngine): Map<String, String> =
         getKnownAgentNames().mapNotNull { name -> getAgentVoice(engine, name)?.let { name to it } }.toMap()
 
+    /**
+     * Голос агента по имени, без префикса «[Имя]» в тексте.
+     *
+     * Нужен для приветствия: у него нет префикса, а голос должен быть тем же, которым
+     * агент говорит (иначе Масяня здоровалась мужским голосом по умолчанию, 2026-12-05).
+     */
+    fun voiceIdForAgentName(agentName: String, engine: com.app.assistant.tts.TtsEngine): String? {
+        val name = agentName.trim()
+        if (name.isEmpty()) return null
+        getAgentVoice(engine, name)?.let { return it }
+        return defaultAgentVoice(engine, name)
+    }
+
     /** Голос, которым говорить этот текст, для конкретного движка. */
     fun voiceIdForText(text: String, engine: com.app.assistant.tts.TtsEngine): String {
         val name = VoiceResolver.agentName(text) ?: return getDefaultVoice(engine)

@@ -438,8 +438,32 @@ class MainActivity : ComponentActivity() {
             "Здравствуйте! Слушаю вас.",
         )
         val text = greetings.random()
-        com.app.assistant.util.TtsTrace.add("activity", "hands-free greeting: $text")
-        textToSpeechManager.speak(text, com.app.assistant.tts.TtsManager.QUEUE_FLUSH)
+        // Голос — того агента, с которым сейчас говорят: приветствие без префикса
+        // «[Имя]» иначе читается голосом по умолчанию (мужским для Piper).
+        val agent = viewModel.selectedAgent.value
+        val settings = viewModel.settingsRepository
+        val engine = when (settings.getTtsMode()) {
+            com.app.assistant.tts.TtsMode.OFFLINE -> com.app.assistant.tts.TtsEngine.PIPER
+            com.app.assistant.tts.TtsMode.API -> if (
+                com.app.assistant.config.SpeechConfig.ACTIVE_TTS_PROVIDER ==
+                com.app.assistant.config.TtsApiProvider.GOOGLE_TTS
+            ) {
+                com.app.assistant.tts.TtsEngine.GOOGLE
+            } else {
+                com.app.assistant.tts.TtsEngine.EDGE
+            }
+            else -> com.app.assistant.tts.TtsEngine.NATIVE
+        }
+        val voiceId = settings.voiceIdForAgentName(agent, engine)
+        com.app.assistant.util.TtsTrace.add(
+            "activity",
+            "hands-free greeting: $text agent=$agent voice=${voiceId ?: "default"}",
+        )
+        textToSpeechManager.speak(
+            text,
+            com.app.assistant.tts.TtsManager.QUEUE_FLUSH,
+            voiceId,
+        )
     }
 
     private fun resumeHandsFreeListening() {
