@@ -10,7 +10,7 @@ package com.app.assistant.llm
  */
 object ModelOrdering {
 
-    /** neuraldeep/* или модель без вендорного префикса (наш шлюз отдаёт её без него). */
+    /** Модель neuraldeep (с вендорным префиксом) или id без префикса от нашего шлюза. */
     private fun isNeuraldeep(model: String, providerIsCustom: Boolean): Boolean {
         val id = model.trim().lowercase()
         if (id.startsWith("neuraldeep/")) return true
