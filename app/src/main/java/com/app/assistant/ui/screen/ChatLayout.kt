@@ -76,6 +76,7 @@ fun ChatLayout(
     onStartListening: () -> Unit,
     onProcessQuestion: (FocusManager, SoftwareKeyboardController, Boolean) -> Unit,
     isTranslateEnabled: Boolean,
+    onReplay: (String) -> Unit = {},
     selectedAttachments: List<com.app.assistant.model.Attachment> = emptyList(),
     onRemoveAttachment: (com.app.assistant.model.Attachment) -> Unit = {},
     onAttachClick: (String) -> Unit = {},
@@ -164,6 +165,7 @@ fun ChatLayout(
                                     isSelected = index == selectedItemIndex,
                                     onLongClick = { newIndex -> onSelectedItemChange(newIndex) },
                                     isTranslateEnabled = isTranslateEnabled,
+                                    onReplay = onReplay,
                                 )
                             }
                         }

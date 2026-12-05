@@ -436,6 +436,7 @@ fun ChatScreenContent(
                     onStartListening = onStartListening,
                     onProcessQuestion = onProcessQuestion,
                     isTranslateEnabled = isTranslationEnabled,
+                    onReplay = { text -> viewModel.replaySpeech(text) },
                     selectedAttachments = selectedAttachments,
                     onRemoveAttachment = onRemoveAttachment,
                     onAttachClick = onAttachClick,

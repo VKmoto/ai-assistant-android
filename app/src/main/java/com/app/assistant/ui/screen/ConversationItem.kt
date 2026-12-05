@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -79,6 +81,8 @@ fun ConversationItem(
     isSelected: Boolean,
     onLongClick: (Int) -> Unit,
     isTranslateEnabled: Boolean,
+    /** Повторная озвучка ответа агента (кнопка «Переозвучить»). */
+    onReplay: (String) -> Unit = {},
     backgroundColor: Color =
         if (conversation.isMe) {
             MaterialTheme.colorScheme.secondary
@@ -165,6 +169,33 @@ fun ConversationItem(
             }
             if (!conversation.isMe) {
                 Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+
+        // Кнопка под ответом агента: переозвучить можно любой ответ, не только последний
+        // (раньше повторить текст было нечем — только ждать следующего вопроса).
+        if (!conversation.isMe && !conversation.isLoading && conversation.text.isNotBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    onClick = { onReplay(conversation.text) },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "Переозвучить",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 

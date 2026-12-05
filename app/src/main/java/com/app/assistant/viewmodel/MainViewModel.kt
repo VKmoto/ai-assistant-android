@@ -876,6 +876,19 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Переозвучить уже полученный ответ (кнопка в бабле).
+     *
+     * Тот же путь, что и обычная озвучка: markdown снимается, нормализатор чистит
+     * символы, QUEUE_FLUSH обрывает текущую речь, чтобы не наложились два голоса.
+     */
+    fun replaySpeech(text: String) {
+        val clean = com.app.assistant.util.MarkdownUtils.markdownToPlainText(text).trim()
+        if (clean.isEmpty()) return
+        com.app.assistant.util.TtsTrace.add("vm", "replay len=${clean.length}")
+        speakResponse(clean, com.app.assistant.tts.TtsManager.QUEUE_FLUSH)
+    }
+
     internal fun speakResponse(plaintext: String, queueMode: Int = 0) {
         com.app.assistant.util.TtsTrace.add("vm", "speak len=${plaintext.length} q=$queueMode head=${plaintext.take(30)}")
         viewModelScope.launch {

@@ -27,7 +27,15 @@ class TtsEngineSelector(
     }
 
     private fun getApiTtsManager(): ApiTtsManager {
-        return apiTtsManager ?: ApiTtsManager(context, settingsRepository, okHttpClient, onSpeakingStateChanged).also { apiTtsManager = it }
+        return apiTtsManager ?: ApiTtsManager(
+            context,
+            settingsRepository,
+            okHttpClient,
+            onSpeakingStateChanged,
+            // Edge — бесплатный неофициальный endpoint и отвечает 429 на частые запросы.
+            // Тогда фразу озвучивает системный движок: лучше другой голос, чем тишина.
+            onSynthesisFallback = { text -> getNativeTtsManager().speak(text, TtsManager.QUEUE_ADD) },
+        ).also { apiTtsManager = it }
     }
 
     override fun speak(text: String, queueMode: Int, voiceIdOverride: String?) {

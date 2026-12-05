@@ -10,7 +10,9 @@ class ApiTtsManager(
     private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val okHttpClient: OkHttpClient,
-    private val onSpeakingStateChanged: (isSpeaking: Boolean) -> Unit
+    private val onSpeakingStateChanged: (isSpeaking: Boolean) -> Unit,
+    /** Куда отдать фразу, если Edge не смог (429 и т.п.) — см. EdgeTtsApiManager. */
+    private val onSynthesisFallback: ((String) -> Unit)? = null,
 ) : TtsManager {
 
     private var edgeTtsApiManager: EdgeTtsApiManager? = null
@@ -21,7 +23,8 @@ class ApiTtsManager(
             context,
             settingsRepository,
             okHttpClient,
-            ::handleSpeakingStateChanged
+            ::handleSpeakingStateChanged,
+            onSynthesisFallback,
         ).also { edgeTtsApiManager = it }
     }
 

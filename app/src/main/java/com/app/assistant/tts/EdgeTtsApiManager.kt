@@ -12,6 +12,7 @@ import com.app.assistant.config.SpeechConfig
 import com.app.assistant.repository.SettingsRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeout
 import okhttp3.*
 import okio.ByteString
 import java.io.ByteArrayOutputStream
@@ -25,7 +26,12 @@ class EdgeTtsApiManager(
     private val context: Context,
     private val settingsRepository: SettingsRepository,
     okHttpClient: OkHttpClient,
-    private val onSpeakingStateChanged: (isSpeaking: Boolean) -> Unit
+    private val onSpeakingStateChanged: (isSpeaking: Boolean) -> Unit,
+    /**
+     * Чем озвучить, если Edge не отдал соединение (429 Too Many Requests — его обычный
+     * ответ на частые запросы). Без этого ответ оставался беззвучным (2026-12-05).
+     */
+    private val onFallback: ((String) -> Unit)? = null,
 ) : TtsManager {
 
     private val ttsDispatcher = newSingleThreadContext("EdgeTtsApiThread")
@@ -122,6 +128,12 @@ class EdgeTtsApiManager(
                 if (!connected) {
                     Log.e("EdgeTtsApiManager", "Could not connect to WebSocket, skipping text: $text")
                     com.app.assistant.util.TtsTrace.add("edge", "give up on len=${text.length}")
+                    // Молчание хуже чужого голоса: системный синтез произнесёт фразу,
+                    // пока Edge отдыхает после 429.
+                    if (onFallback != null) {
+                        com.app.assistant.util.TtsTrace.add("edge", "fallback→native len=${text.length}")
+                        runCatching { onFallback.invoke(text) }
+                    }
                     isGenerating = false
                     updateSpeakingState()
                     continue
@@ -148,8 +160,14 @@ class EdgeTtsApiManager(
                     try {
                         sendSsmlRequest(requestId, cleaned, voiceId)
                         streamChannel.send(stream)
-                        stream.completionDeferred.await()
+                        // Таймаут обязателен: если сервер не прислал аудио (оборванный
+                        // сокет после 429/перебивания), await() висел вечно и блокировал
+                        // ВСЮ очередь — ответ Дока уходил в тишину (2026-12-05).
+                        withTimeout(15_000L) { stream.completionDeferred.await() }
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.TimeoutCancellationException) {
+                            com.app.assistant.util.TtsTrace.add("edge", "timeout on phrase len=${cleaned.length}")
+                        }
                         Log.e("EdgeTtsApiManager", "Error in sequential streaming for requestId: $requestId", e)
                         stream.rawDataChannel.close()
                         stream.completionDeferred.complete(Unit)

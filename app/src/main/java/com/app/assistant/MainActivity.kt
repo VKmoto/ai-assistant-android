@@ -452,24 +452,13 @@ class MainActivity : ComponentActivity() {
                     // эхо собственного динамика) ниже порога и TTS не трогают. Голос
                     // человека громче порога и держится дольше BARGE_IN_HOLD_MS —
                     // только тогда останавливаем чтение.
-                    if (textToSpeechManager.isSpeaking()) {
-                        val now = System.currentTimeMillis()
-                        if (level >= BARGE_IN_RMS) {
-                            if (loudSince == 0L) loudSince = now
-                            if (now - loudSince >= BARGE_IN_HOLD_MS) {
-                                com.app.assistant.util.TtsTrace.add(
-                                    "activity",
-                                    "barge-in by loudness: level=$level hold=${now - loudSince}ms",
-                                )
-                                textToSpeechManager.stop()
-                                loudSince = 0L
-                            }
-                        } else {
-                            loudSince = 0L
-                        }
-                    } else {
-                        loudSince = 0L
-                    }
+                    // Перебивание по громкости ВЫКЛЮЧЕНО, пока говорит наш же TTS.
+                    // Микрофон слышит собственный динамик (в замере 2026-12-05 level=0.6–1.0),
+                    // и раньше это останавливало ответ на первом слове: очередь синтеза
+                    // отменялась, и сообщение Дока оставалось беззвучным. Без эхоподавления
+                    // отличить своё эхо от голоса по одному порогу нельзя, поэтому явный
+                    // способ перебить — остановить озвучку кнопкой (или «Переозвучить»).
+                    loudSince = 0L
                 }
 
                 override fun onBeginningOfSpeech() {
