@@ -7,7 +7,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioFormat
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -192,6 +194,9 @@ class SpeechRecognizerManager(
         hybridPrefixText = ""
         activeListener = listener
         isHandsFreeMode = isHandsFree
+        // Маршрут записи выбираем ДО старта пайплайна: AudioRecord и SpeechRecognizer
+        // читают уже настроенный системой вход.
+        enableBluetoothMicIfAvailable()
 
         if (isHandsFree) {
             if (modelManager.isModelDownloaded()) {
@@ -419,10 +424,9 @@ class SpeechRecognizerManager(
                 return
             }
 
-            audioManager.mode = AudioManager.MODE_IN_CALL
-            audioManager.isBluetoothScoOn = true
-            audioManager.startBluetoothSco()
-
+            // Маршрут уже выставлен enableBluetoothMicIfAvailable(): микрофон колонки,
+            // если она подключена, иначе микрофон телефона. Раньше здесь жёстко
+            // включались MODE_IN_CALL и SCO даже без Bluetooth.
             val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
             speechRecognizer = recognizer
 
@@ -480,6 +484,43 @@ class SpeechRecognizerManager(
             Log.e("SpeechRecognizerManager", "Error starting native speech recognition", e)
             stopBluetoothSco()
             listener.onError(-1)
+        }
+    }
+
+    /**
+     * Слушать через микрофон подключённой колонки/гарнитуры, а не телефона.
+     *
+     * Запись идёт через SCO-канал (HFP): `AudioRecord` с VOICE_COMMUNICATION сам по себе
+     * микрофон колонки не выберет — маршрут задаёт система, а ей нужен поднятый SCO.
+     * Без SCO звук пишется с микрофона телефона, даже когда колонка подключена
+     * (жалоба 2026-12-05). Если BT-микрофона нет — работает микрофон телефона.
+     */
+    private fun enableBluetoothMicIfAvailable() {
+        val hasBluetoothMic = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audioManager.availableCommunicationDevices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+            } else {
+                audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+            }
+        } catch (e: Exception) {
+            false
+        }
+        runCatching { audioManager.mode = AudioManager.MODE_IN_COMMUNICATION }
+        if (!hasBluetoothMic) {
+            com.app.assistant.util.TtsTrace.add("route", "mic=phone")
+            return
+        }
+        runCatching {
+            audioManager.startBluetoothSco()
+            audioManager.isBluetoothScoOn = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audioManager.availableCommunicationDevices
+                    .firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+                    ?.let { audioManager.setCommunicationDevice(it) }
+            }
+            com.app.assistant.util.TtsTrace.add("route", "mic=bluetooth sco")
+        }.onFailure {
+            com.app.assistant.util.TtsTrace.add("route", "mic=bluetooth failed: ${it.message}")
         }
     }
 

@@ -146,6 +146,14 @@ class MainActivity : ComponentActivity() {
         ) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 105)
         }
+        // Android 12+: без BLUETOOTH_CONNECT не поднять SCO, и микрофон колонки
+        // останется недоступен — запись пойдёт с телефона.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 106)
+        }
         
         textToSpeechManager = com.app.assistant.tts.TtsEngineSelector(
             context = this,
