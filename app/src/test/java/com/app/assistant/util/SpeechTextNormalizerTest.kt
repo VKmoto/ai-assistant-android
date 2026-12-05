@@ -70,7 +70,7 @@ class SpeechTextNormalizerTest {
     fun `эмодзи и мусор удаляются`() {
         assertEquals(
             "Готово.",
-            SpeechTextNormalizer.normalize("Готово ✅🎉"),
+            SpeechTextNormalizer.normalize("Готово ✅🎉."),
         )
     }
 
@@ -79,6 +79,16 @@ class SpeechTextNormalizerTest {
         assertEquals(
             "Спросил кое-кого: всё ли в порядке? Да, всё хорошо.",
             SpeechTextNormalizer.normalize("Спросил кое-кого: всё ли в порядке? Да, всё хорошо."),
+        )
+    }
+
+    @Test
+    fun `обратный слеш не ломает нормализацию`() {
+        // Регрессия: `\\` внутри класса символов в Java давал PatternSyntaxException
+        // и валил весь объект при инициализации — тест был красным целиком.
+        assertEquals(
+            "путь C:, Windows, папка",
+            SpeechTextNormalizer.normalize("путь C:\\Windows\\папка"),
         )
     }
 

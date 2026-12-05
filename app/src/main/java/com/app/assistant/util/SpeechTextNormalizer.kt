@@ -37,8 +37,14 @@ object SpeechTextNormalizer {
     /** Слеш/дробь между буквами или цифрами — «на»: мг/кг, 120/80. */
     private val RATIO = Regex("""(\p{L}|\p{N})\s*[/⁄]\s*(\p{L}|\p{N})""")
 
-    /** Символы, которые дают паузу, а не слово. */
-    private val PAUSE_CHARS = Regex("""[/⁄\\()[\]{}—–…]""")
+    /**
+     * Символы, которые дают паузу, а не слово.
+     *
+     * Обратный слеш сюда не входит сознательно: в Java/Kotlin `\\` внутри класса
+     * символов ломает разбор («Unclosed character class»), поэтому он заменяется
+     * отдельным `replace` ниже.
+     */
+    private val PAUSE_CHARS = Regex("""[/⁄()\[\]{}—–…]""")
 
     /** После всех замен остаётся только мусор: эмодзи, пиктограммы, прочие знаки. */
     private val JUNK = Regex("""[^\p{L}\p{N}\s.,!?:;\-]""")
@@ -70,6 +76,7 @@ object SpeechTextNormalizer {
         text = text.replace("+", " плюс ")
         text = text.replace("=", " равно ")
 
+        text = text.replace("\\", ", ")
         text = PAUSE_CHARS.replace(text, ", ")
         text = JUNK.replace(text, "")
 
