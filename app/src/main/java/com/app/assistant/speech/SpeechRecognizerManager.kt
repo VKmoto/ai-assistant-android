@@ -496,6 +496,16 @@ class SpeechRecognizerManager(
      * (жалоба 2026-12-05). Если BT-микрофона нет — работает микрофон телефона.
      */
     private fun enableBluetoothMicIfAvailable() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            // Без разрешения SCO не поднять — говорим об этом в журнал, чтобы «ничего
+            // не изменилось» не приходилось выяснять догадками.
+            com.app.assistant.util.TtsTrace.add("route", "mic=phone (BLUETOOTH_CONNECT denied)")
+            runCatching { audioManager.mode = AudioManager.MODE_IN_COMMUNICATION }
+            return
+        }
         val hasBluetoothMic = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 audioManager.availableCommunicationDevices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }

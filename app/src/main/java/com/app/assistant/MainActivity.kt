@@ -139,21 +139,26 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         allowOnLockScreen()
         enableEdgeToEdge()
-        // Android 13+: без разрешения на уведомления локальные напоминания не покажутся.
+        // Разрешения запрашиваем ОДНИМ вызовом: Android показывает одно окно за раз,
+        // и второй requestPermissions в том же кадре просто отбрасывается — именно
+        // поэтому запрос BLUETOOTH_CONNECT «не приходил» после обновления (2026-12-05).
+        val runtimeRequests = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 105)
+            runtimeRequests += Manifest.permission.POST_NOTIFICATIONS
         }
-        // Android 12+: без BLUETOOTH_CONNECT не поднять SCO, и микрофон колонки
-        // останется недоступен — запись пойдёт с телефона.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 106)
+            runtimeRequests += Manifest.permission.BLUETOOTH_CONNECT
         }
+        if (runtimeRequests.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, runtimeRequests.toTypedArray(), 105)
+        }
+
         
         textToSpeechManager = com.app.assistant.tts.TtsEngineSelector(
             context = this,
