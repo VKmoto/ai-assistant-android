@@ -44,6 +44,14 @@ class EdgeTtsApiManager(
     private val streamChannel = Channel<SentenceStream>(Channel.UNLIMITED)
     
     private val activeStreams = ConcurrentHashMap<String, SentenceStream>()
+
+    /**
+     * Edge отвечает 429 пачками (бесплатный неофициальный endpoint). После отказа не
+     * долбим его каждым предложением: минуту отдаём фразы системному движку, иначе
+     * человек ждёт по 5 секунд на фразу и всё равно слышит тишину.
+     */
+    @Volatile
+    private var blockedUntilMs = 0L
     
     private var webSocket: WebSocket? = null
     private var activeWebSocketCall: Call? = null
@@ -111,6 +119,14 @@ class EdgeTtsApiManager(
                 // Первый utterance приходит, когда WebSocket ещё поднимается (VPN,
                 // холодный старт). Одна повторная попытка вместо потери фразы:
                 // раньше ack молча пропадал именно так.
+                if (System.currentTimeMillis() < blockedUntilMs && onFallback != null) {
+                    com.app.assistant.util.TtsTrace.add("edge", "cooling down after 429 → native len=${text.length}")
+                    runCatching { onFallback.invoke(text) }
+                    isGenerating = false
+                    updateSpeakingState()
+                    continue
+                }
+
                 var connected = false
                 for (attempt in 1..2) {
                     try {
@@ -130,6 +146,7 @@ class EdgeTtsApiManager(
                     com.app.assistant.util.TtsTrace.add("edge", "give up on len=${text.length}")
                     // Молчание хуже чужого голоса: системный синтез произнесёт фразу,
                     // пока Edge отдыхает после 429.
+                    blockedUntilMs = System.currentTimeMillis() + 60_000L
                     if (onFallback != null) {
                         com.app.assistant.util.TtsTrace.add("edge", "fallback→native len=${text.length}")
                         runCatching { onFallback.invoke(text) }
@@ -163,10 +180,20 @@ class EdgeTtsApiManager(
                         // Таймаут обязателен: если сервер не прислал аудио (оборванный
                         // сокет после 429/перебивания), await() висел вечно и блокировал
                         // ВСЮ очередь — ответ Дока уходил в тишину (2026-12-05).
-                        withTimeout(15_000L) { stream.completionDeferred.await() }
+                        withTimeout(8_000L) { stream.completionDeferred.await() }
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.TimeoutCancellationException) {
                             com.app.assistant.util.TtsTrace.add("edge", "timeout on phrase len=${cleaned.length}")
+                            // Сокет мог умереть (429/обрыв), но остаться в поле webSocket:
+                            // тогда следующий вызов «успешно подключится» и снова промолчит
+                            // (ровно это случилось со вторым и третьим «Переозвучить»,
+                            // 2026-12-05). Сбрасываем соединение и отдаём фразу системному
+                            // движку, чтобы ответ не пропал.
+                            runCatching { closeWebSocketConnection() }
+                            if (onFallback != null) {
+                                com.app.assistant.util.TtsTrace.add("edge", "fallback→native after timeout len=${cleaned.length}")
+                                runCatching { onFallback.invoke(cleaned) }
+                            }
                         }
                         Log.e("EdgeTtsApiManager", "Error in sequential streaming for requestId: $requestId", e)
                         stream.rawDataChannel.close()
@@ -207,9 +234,11 @@ class EdgeTtsApiManager(
             val minBufferSize = AudioTrack.getMinBufferSize(sampleRate, channelConfig, audioFormat)
             
             val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val useVoiceCall = audioManager.isBluetoothScoOn || 
-                               audioManager.mode == AudioManager.MODE_IN_CALL || 
-                               audioManager.mode == AudioManager.MODE_IN_COMMUNICATION
+            // Озвучка — это МЕДИА, а не телефонный разговор: MODE_IN_COMMUNICATION включается
+            // нашим же распознаванием речи, и звук уходил в «разговорный» маршрут — на
+            // Bluetooth-колонке (A2DP) его не было слышно вовсе (жалоба 2026-12-05).
+            val useVoiceCall = audioManager.mode == AudioManager.MODE_IN_CALL ||
+                (audioManager.isBluetoothScoOn && audioManager.mode == AudioManager.MODE_IN_COMMUNICATION)
 
             val audioTrack = AudioTrack.Builder()
                 .setAudioAttributes(

@@ -887,6 +887,16 @@ class MainViewModel(
         if (clean.isEmpty()) return
         com.app.assistant.util.TtsTrace.add("vm", "replay len=${clean.length}")
         speakResponse(clean, com.app.assistant.tts.TtsManager.QUEUE_FLUSH)
+        // Без этого журнал «почему не озвучилось» для повторов не отправлялся вовсе:
+        // диагностика уходила только в конце ответа на вопрос.
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(1500)
+            com.app.assistant.util.TtsDiagnosticsSender.send(
+                com.app.assistant.viewmodel.MainViewModelFactory.okHttpClient,
+                settingsRepository,
+                "replay len=${clean.length}",
+            )
+        }
     }
 
     internal fun speakResponse(plaintext: String, queueMode: Int = 0) {

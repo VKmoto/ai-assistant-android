@@ -117,9 +117,11 @@ class NativeTtsManager(
         val tts = textToSpeech ?: return
 
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val useVoiceCall = audioManager.isBluetoothScoOn ||
-                audioManager.mode == AudioManager.MODE_IN_CALL ||
-                audioManager.mode == AudioManager.MODE_IN_COMMUNICATION
+        // Озвучка — это МЕДИА, а не телефонный разговор: MODE_IN_COMMUNICATION включается
+        // нашим же распознаванием речи, и звук уходил в «разговорный» маршрут — на
+        // Bluetooth-колонке (A2DP) его не было слышно вовсе (жалоба 2026-12-05).
+        val useVoiceCall = audioManager.mode == AudioManager.MODE_IN_CALL ||
+            (audioManager.isBluetoothScoOn && audioManager.mode == AudioManager.MODE_IN_COMMUNICATION)
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(if (useVoiceCall) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
