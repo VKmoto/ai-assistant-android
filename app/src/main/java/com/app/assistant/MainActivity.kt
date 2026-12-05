@@ -170,7 +170,14 @@ class MainActivity : ComponentActivity() {
             }
             // Режим разговора: договорили — снова слушаем. Без этого после первого ответа
             // микрофон замолкал до следующего нажатия, то есть «разговор» был одноразовым.
-            if (!isSpeaking) resumeHandsFreeListening()
+            if (!isSpeaking) {
+                // Пауза перед новым слушанием: колонка ещё «догуливает» хвост, и
+                // микрофон ловит собственное эхо (Док слышал сам себя, 2026-12-05).
+                lifecycleScope.launch {
+                    kotlinx.coroutines.delay(600)
+                    resumeHandsFreeListening()
+                }
+            }
         }
         speechRecognizerManager = com.app.assistant.speech.SpeechRecognizerManager(this, lifecycleScope)
         speechRecognizerManager.preLoadModelAsync()
@@ -284,7 +291,12 @@ class MainActivity : ComponentActivity() {
                     com.app.assistant.camera.ScreenCaptureServiceHelper.onStateChanged?.invoke()
                     
                     if (active) {
+                        val justEntered = !wasHandsFreeActive
                         wasHandsFreeActive = true
+                        // Нейтральное приветствие — один раз при включении режима, без
+                        // обращения: «Секунду, уточняю» владелец попросил убрать, а тишина
+                        // в начале разговора выглядит как «не слышит».
+                        if (justEntered) speakHandsFreeGreeting()
                         if (::speechRecognizerManager.isInitialized && !speechRecognizerManager.isListeningActive()) {
                             startSpeechRecognition(isHandsFree = true)
                         }
@@ -391,6 +403,26 @@ class MainActivity : ComponentActivity() {
      * запуском защищают от двойного старта: onStart/коллектор состояния тоже могут
      * попытаться включить слушание.
      */
+    /**
+     * Приветствие при включении голосового режима.
+     *
+     * Варианты нейтральные (без обращения и без обещаний): владелец просил, чтобы
+     * приветствие не выглядело как ответ на его вопрос, и чтобы не повторялось одно
+     * и то же каждый раз.
+     */
+    private fun speakHandsFreeGreeting() {
+        val greetings = listOf(
+            "Привет! Слушаю.",
+            "Здравствуйте! Я на связи.",
+            "Добрый день! Слушаю.",
+            "Привет! Готов слушать.",
+            "Здравствуйте! Слушаю вас.",
+        )
+        val text = greetings.random()
+        com.app.assistant.util.TtsTrace.add("activity", "hands-free greeting: $text")
+        textToSpeechManager.speak(text, com.app.assistant.tts.TtsManager.QUEUE_FLUSH)
+    }
+
     private fun resumeHandsFreeListening() {
         if (!viewModel.isHandsFreeModeActive.value) return
         if (viewModel.isListening.value || viewModel.isVoiceProcessing.value) return
