@@ -173,8 +173,10 @@ class MainActivity : ComponentActivity() {
             if (!isSpeaking) {
                 // Пауза перед новым слушанием: колонка ещё «догуливает» хвост, и
                 // микрофон ловит собственное эхо (Док слышал сам себя, 2026-12-05).
+                // 400 мс — компромисс: хвост успевает рассеяться, но разговор не
+                // выглядит так, будто ассистент «задумался» (просьба владельца 2026-12-06).
                 lifecycleScope.launch {
-                    kotlinx.coroutines.delay(600)
+                    kotlinx.coroutines.delay(400)
                     resumeHandsFreeListening()
                 }
             }
