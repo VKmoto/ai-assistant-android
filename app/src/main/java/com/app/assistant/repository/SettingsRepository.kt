@@ -287,7 +287,8 @@ class SettingsRepository(
 
     fun getKnownAgentNames(): List<String> {
         val raw = sharedPreferences.getStringSet("tts_agent_names", emptySet()) ?: emptySet()
-        val defaults = listOf("Старпом", "Масяня", "Док")
+        // Дефолтный состав агентов приложения (Кент — OSINT-агент, добавлен 2026-12-06).
+        val defaults = listOf("Старпом", "Масяня", "Док", "Кент")
         return (raw + defaults).distinct().sorted()
     }
 
@@ -324,7 +325,8 @@ class SettingsRepository(
     }
 
     /**
-     * Дефолты владельца (2026-11-26): Старпом и Масяня — женский голос, Док — мужской.
+     * Дефолты владельца (2026-11-26): Старпом и Масяня — женский голос, Док и Кент —
+     * мужской.
      * Для системного синтеза пол неизвестен, поэтому там просто голос по умолчанию.
      */
     private fun defaultAgentVoice(
@@ -335,14 +337,15 @@ class SettingsRepository(
             "старпом" -> "irina"
             "масяня" -> "irina"
             "док" -> "denis"
+            "кент" -> "denis"
             else -> null
         }
-        com.app.assistant.tts.TtsEngine.EDGE -> if (name.lowercase() == "док") {
+        com.app.assistant.tts.TtsEngine.EDGE -> if (name.lowercase() in setOf("док", "кент")) {
             "ru-RU-DmitryNeural"
         } else {
             "ru-RU-SvetlanaNeural"
         }
-        com.app.assistant.tts.TtsEngine.GOOGLE -> if (name.lowercase() == "док") {
+        com.app.assistant.tts.TtsEngine.GOOGLE -> if (name.lowercase() in setOf("док", "кент")) {
             "ru-RU-Wavenet-B"
         } else {
             "ru-RU-Wavenet-A"
