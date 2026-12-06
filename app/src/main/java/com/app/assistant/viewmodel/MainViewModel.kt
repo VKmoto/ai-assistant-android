@@ -918,10 +918,27 @@ class MainViewModel(
 
     fun startHealthWatch() {
         if (healthJob?.isActive == true) return
+        com.app.assistant.util.TtsTrace.add(
+            "net",
+            "watch started url=${settingsRepository.getLlmCustomUrl().take(60)}",
+        )
         healthJob = viewModelScope.launch(Dispatchers.IO) {
+            var probes = 0
             while (isActive) {
-                val ok = probeServer()
+                // Любое исключение внутри опроса не должно убивать наблюдение: иначе
+                // индикатор навсегда остаётся серым (UNKNOWN), как в жалобе 2026-12-06.
+                val ok = runCatching { probeServer() }.getOrElse { error ->
+                    com.app.assistant.util.TtsTrace.add(
+                        "net",
+                        "probe threw: ${error.javaClass.simpleName}: ${error.message?.take(80)}",
+                    )
+                    false
+                }
                 _connection.value = if (ok) Connection.ONLINE else Connection.OFFLINE
+                probes++
+                if (probes <= 3 || !ok) {
+                    com.app.assistant.util.TtsTrace.add("net", "probe #$probes ok=$ok")
+                }
                 delay(10_000)
             }
         }
