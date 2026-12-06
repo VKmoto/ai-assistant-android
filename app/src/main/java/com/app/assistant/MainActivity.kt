@@ -518,23 +518,12 @@ class MainActivity : ComponentActivity() {
      * «уточняє» вместо «уточняю» — это то же самое эхо. Окно — 12 секунд: дольше человек
      * уже говорит сам, а не слушает колонку.
      */
-    private fun isEchoOfLastAnswer(recognized: String): Boolean {
-        val spokenWords = wordsOf(recognized)
-        if (spokenWords.size < 2) return false
-        if (System.currentTimeMillis() - viewModel.lastSpokenAtMs > 12_000L) return false
-        val saidWords = wordsOf(viewModel.lastSpokenText)
-        if (saidWords.isEmpty()) return false
-        val overlap = spokenWords.count { saidWords.contains(it) }
-        return overlap.toFloat() / spokenWords.size >= 0.5f
-    }
-
-    private fun wordsOf(text: String): List<String> =
-        text.lowercase()
-            .replace(Regex("[^а-яa-z0-9 ]"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .split(" ")
-            .filter { it.length >= 3 }
+    private fun isEchoOfLastAnswer(recognized: String): Boolean =
+        com.app.assistant.util.EchoFilter.isEcho(
+            recognized = recognized,
+            spoken = viewModel.lastSpokenText,
+            elapsedMs = System.currentTimeMillis() - viewModel.lastSpokenAtMs,
+        )
 
     private fun startSpeechRecognition(isHandsFree: Boolean = false) {
         // Пока TTS говорит, новый цикл слушания не начинаем: иначе микрофон ловит

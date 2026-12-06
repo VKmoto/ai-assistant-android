@@ -30,6 +30,31 @@ class FlexibleLlmAdapter(
      * видел уход клиента и по правилу страховки дублировал ответ текстом в MAX
      * (жалоба владельца 2026-11-27: «ответила вместо голоса в Макс»).
      */
+    /**
+     * Один повтор на сетевой сбой.
+     *
+     * Владелец дважды продиктовал фразу под VPN и оба раза получил «устройство без
+     * сети» — при этом в логах шлюза запросов не было вовсе, то есть соединение
+     * обрывалось на телефоне (переключение маршрута VPN/DNS). Один ретрай с короткой
+     * паузой переживает такой обрыв без потери фразы (2026-12-06).
+     */
+    private fun executeWithRetry(
+        request: Request,
+        httpClient: OkHttpClient = client,
+    ): okhttp3.Response {
+        var lastError: Exception? = null
+        repeat(2) { attempt ->
+            try {
+                return httpClient.newCall(request).execute()
+            } catch (e: Exception) {
+                lastError = e
+                Log.w("FlexibleLlmAdapter", "LLM call attempt ${attempt + 1} failed: ${e.message}")
+                if (attempt == 0) Thread.sleep(800)
+            }
+        }
+        throw lastError ?: IOException("request failed")
+    }
+
     private val streamClient: OkHttpClient by lazy {
         client.newBuilder().readTimeout(300, java.util.concurrent.TimeUnit.SECONDS).build()
     }
@@ -60,7 +85,7 @@ class FlexibleLlmAdapter(
 
         val rawResponse = withContext(Dispatchers.IO) {
             try {
-                client.newCall(request).execute().use { response ->
+                executeWithRetry(request).use { response ->
                     if (!response.isSuccessful) {
                         val errorBody = response.body?.string() ?: ""
                         Log.e("FlexibleLlmAdapter", "API request failed with code ${response.code}: $errorBody")
@@ -125,7 +150,7 @@ class FlexibleLlmAdapter(
 
         var networkErrorMessage: String? = null
         val response = try {
-            streamClient.newCall(request).execute()
+            executeWithRetry(request, streamClient)
         } catch (e: UnknownHostException) {
             networkErrorMessage = "Похоже, устройство без сети. Проверьте подключение."
             null

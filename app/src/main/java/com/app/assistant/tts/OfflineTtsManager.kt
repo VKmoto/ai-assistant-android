@@ -43,6 +43,9 @@ class OfflineTtsManager(
             size > 2
     }
     private var audioTrack: AudioTrack? = null
+    /** Номер текущего плеера; старые job'ы видят, что устарели, и выходят. */
+    @Volatile
+    private var playbackGeneration: Int = 0
     
     private var generatorJob: Job? = null
     private var playbackJob: Job? = null
@@ -176,6 +179,10 @@ class OfflineTtsManager(
     private fun startQueueProcessing() {
         generatorJob?.cancel()
         playbackJob?.cancel()
+        // Поколение плеера: отменённый job может ещё дописывать блок в СТАРЫЙ трек,
+        // пока новый уже играет — из-за этого две фразы звучали одновременно
+        // (переозвучка, 2026-12-06). Старый job обязан замолчать на ближайшей проверке.
+        val generation = ++playbackGeneration
         
         while (!audioQueue.isEmpty) {
             audioQueue.tryReceive()
@@ -258,6 +265,7 @@ class OfflineTtsManager(
 
             try {
                 while (coroutineContext.isActive) {
+                    if (generation != playbackGeneration) break
                     val audio = audioQueue.receive()
                     isPlaying = true
                     updateSpeakingState()
@@ -301,6 +309,9 @@ class OfflineTtsManager(
                         audioTrack = activeTrack
                     }
 
+                    // Пока писали, озвучку могли перезапустить (replay): тогда этот трек
+                    // больше не наш, и молчим, иначе два голоса накладываются.
+                    if (generation != playbackGeneration) break
                     // Write short samples to stream track
                     val startedWrite = System.currentTimeMillis()
                     activeTrack.write(audio.samples, 0, audio.samples.size, AudioTrack.WRITE_BLOCKING)
