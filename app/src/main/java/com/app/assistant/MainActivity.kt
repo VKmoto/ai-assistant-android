@@ -182,7 +182,9 @@ class MainActivity : ComponentActivity() {
                     val onBluetooth = audio.isBluetoothScoOn ||
                         audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
                             .any { it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
-                    kotlinx.coroutines.delay(if (onBluetooth) 800 else 400)
+                    // 600 мс — просьба владельца (2026-12-06): 400 не хватало, хвост
+                    // озвучки успевал попасть в микрофон. На Bluetooth — 800 мс.
+                    kotlinx.coroutines.delay(if (onBluetooth) 800 else 600)
                     resumeHandsFreeListening()
                 }
             }
