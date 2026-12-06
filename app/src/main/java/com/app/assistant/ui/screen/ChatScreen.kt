@@ -128,6 +128,14 @@ fun SetupUI(
         val isTranslationEnabled by settingsViewModel.isTranslationEnabled.collectAsState()
         val isDeletingChat by viewModel.isDeletingChat.collectAsState()
         val connection by viewModel.connection.collectAsState()
+        // Прогрев соединения: первое изменение пустого поля (человек начал печатать).
+        var warmed by remember { mutableStateOf(false) }
+        LaunchedEffect(question) {
+            if (!warmed && question.isNotEmpty()) {
+                warmed = true
+                viewModel.warmupConnection()
+            }
+        }
         val audioAmplitude by viewModel.audioAmplitude.collectAsState()
 
 

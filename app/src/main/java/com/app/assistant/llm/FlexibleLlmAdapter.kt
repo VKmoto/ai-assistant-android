@@ -38,18 +38,32 @@ class FlexibleLlmAdapter(
      * обрывалось на телефоне (переключение маршрута VPN/DNS). Один ретрай с короткой
      * паузой переживает такой обрыв без потери фразы (2026-12-06).
      */
+    /**
+     * Клиент для запросов LLM: короткий connect-таймаут.
+     *
+     * На плохой сети (VPN/мобильный оператор) 60 секунд ожидания TCP бессмысленны:
+     * лучше быстро упасть, повторить и показать честное «нет связи».
+     */
+    private val llmClient: OkHttpClient by lazy {
+        client.newBuilder()
+            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
+
     private fun executeWithRetry(
         request: Request,
-        httpClient: OkHttpClient = client,
+        httpClient: OkHttpClient = llmClient,
     ): okhttp3.Response {
+        // Три попытки с нарастающей паузой: обрыв VPN/DNS обычно переживается второй.
+        val backoffMs = longArrayOf(300, 900, 2000)
         var lastError: Exception? = null
-        repeat(2) { attempt ->
+        for (attempt in backoffMs.indices) {
             try {
                 return httpClient.newCall(request).execute()
             } catch (e: Exception) {
                 lastError = e
                 Log.w("FlexibleLlmAdapter", "LLM call attempt ${attempt + 1} failed: ${e.message}")
-                if (attempt == 0) Thread.sleep(800)
+                if (attempt < backoffMs.size - 1) Thread.sleep(backoffMs[attempt])
             }
         }
         throw lastError ?: IOException("request failed")

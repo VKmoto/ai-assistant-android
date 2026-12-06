@@ -927,6 +927,16 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Прогрев соединения перед отправкой: пока человек печатает, TCP+TLS уже подняты.
+     * На плохой сети рукопожатие и есть самая хрупкая часть запроса.
+     */
+    fun warmupConnection() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { probeServer() }
+        }
+    }
+
     private fun probeServer(): Boolean = runCatching {
         val base = settingsRepository.getLlmCustomUrl()
         val url = com.app.assistant.llm.LlmConfig.resolveModelsUrl(base) ?: return false
@@ -945,7 +955,15 @@ class MainViewModel(
             .newCall(request)
             .execute()
             .use { it.isSuccessful }
-    }.getOrDefault(false)
+    }.getOrElse { error ->
+        // Причина — в журнал (диагностику), а не пользователю: по ней видно, что чинить
+        // (DNS, таймаут, TLS, HTTP-код), но строка общения остаётся минималистичной.
+        com.app.assistant.util.TtsTrace.add(
+            "net",
+            "probe failed: ${error.javaClass.simpleName}: ${error.message?.take(80)}",
+        )
+        false
+    }
 
     /**
      * Что и когда мы последний раз произносили.
