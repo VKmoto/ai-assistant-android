@@ -309,6 +309,17 @@ class OfflineTtsManager(
                             .build()
                         activeTrack.play()
                         audioTrack = activeTrack
+                        com.app.assistant.util.TtsTrace.add(
+                            "offline",
+                            "route=${com.app.assistant.util.AudioRouteInfo.trackedRoute(activeTrack)}",
+                        )
+                        // Смена маршрута во время речи (колонка отключилась / подключилась).
+                        activeTrack.addOnRoutingChangedListener({ track ->
+                            com.app.assistant.util.TtsTrace.add(
+                                "offline",
+                                "route changed → ${com.app.assistant.util.AudioRouteInfo.trackedRoute(track)}",
+                            )
+                        }, null)
                     }
 
                     // Пока писали, озвучку могли перезапустить (replay): тогда этот трек
@@ -340,7 +351,10 @@ class OfflineTtsManager(
                         // Check again to ensure no new audio arrived during the delay
                         if (audioQueue.isEmpty && !isGenerating && speechQueue.isEmpty) {
                             try {
-                                com.app.assistant.util.TtsTrace.add("offline", "track stop after drain")
+                                com.app.assistant.util.TtsTrace.add(
+                            "offline",
+                            "track stop after drain played=${com.app.assistant.util.AudioRouteInfo.playedSamples(activeTrack)}/${writtenSamples}",
+                        )
                                 activeTrack.stop()
                                 activeTrack.release()
                             } catch (e: Exception) {}
