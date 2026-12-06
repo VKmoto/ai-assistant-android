@@ -340,6 +340,7 @@ fun ChatLayout(
             ) { handsFreeActive ->
                 if (handsFreeActive) {
                     HandsFreeBar(
+                        connection = connection,
                         isSpeaking = isSpeaking,
                         isListening = isListening,
                         audioAmplitude = audioAmplitude,

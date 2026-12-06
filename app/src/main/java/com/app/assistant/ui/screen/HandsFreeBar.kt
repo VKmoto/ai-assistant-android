@@ -14,6 +14,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -73,6 +74,9 @@ fun HandsFreeBar(
     isScreenModeActive: Boolean = false,
     onToggleScreenMode: () -> Unit = {},
     audioAmplitude: Float = 0f,
+    /** Связь с сервером — точка в баре разговора. */
+    connection: com.app.assistant.viewmodel.MainViewModel.Connection =
+        com.app.assistant.viewmodel.MainViewModel.Connection.UNKNOWN,
     modifier: Modifier = Modifier
 ) {
     val currentState = remember(isSpeaking, isListening, isThinking, isMicReady) {
@@ -455,6 +459,22 @@ fun HandsFreeBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Точка связи: в режиме разговора это единственная «строка общения»,
+            // и владельцу важно видеть, жив ли сервер, до того как он заговорит.
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when (connection) {
+                            com.app.assistant.viewmodel.MainViewModel.Connection.ONLINE ->
+                                androidx.compose.ui.graphics.Color(0xFF2E7D32)
+                            com.app.assistant.viewmodel.MainViewModel.Connection.OFFLINE ->
+                                MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.outline
+                        }
+                    ),
+            )
             IconButton(
                 onClick = onToggleMute
             ) {
