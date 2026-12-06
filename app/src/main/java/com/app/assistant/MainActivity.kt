@@ -169,6 +169,11 @@ class MainActivity : ComponentActivity() {
             settingsRepository = com.app.assistant.repository.SettingsRepository(application)
         ) { isSpeaking ->
             viewModel.onTtsSpeaking(isSpeaking)
+            // Пока говорим — микрофон не должен слушать ВООБЩЕ: ранее запущенная
+            // запись продолжает работать и ловит эхо (сплошное эхо, 2026-12-06).
+            if (isSpeaking && ::speechRecognizerManager.isInitialized) {
+                speechRecognizerManager.stop()
+            }
             if (::speechRecognizerManager.isInitialized) {
                 speechRecognizerManager.isTtsSpeaking = isSpeaking
             }
@@ -650,6 +655,15 @@ class MainActivity : ComponentActivity() {
                         "activity",
                         "heard: ${recognizedText.take(80)}",
                     )
+                    if (textToSpeechManager.isSpeaking()) {
+                        com.app.assistant.util.TtsTrace.add(
+                            "activity",
+                            "ignored echo (while speaking): ${recognizedText.take(40)}",
+                        )
+                        viewModel.setListening(false)
+                        viewModel.setVoiceProcessing(false)
+                        return
+                    }
                     // Эхо собственного ответа не должно становиться новым вопросом.
                     if (viewModel.isHandsFreeModeActive.value && isEchoOfLastAnswer(recognizedText)) {
                         com.app.assistant.util.TtsTrace.add(
