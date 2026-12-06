@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
             context = this,
             settingsRepository = com.app.assistant.repository.SettingsRepository(application)
         ) { isSpeaking ->
-            viewModel.setSpeaking(isSpeaking)
+            viewModel.onTtsSpeaking(isSpeaking)
             if (::speechRecognizerManager.isInitialized) {
                 speechRecognizerManager.isTtsSpeaking = isSpeaking
             }
@@ -533,12 +533,17 @@ class MainActivity : ComponentActivity() {
      * «уточняє» вместо «уточняю» — это то же самое эхо. Окно — 12 секунд: дольше человек
      * уже говорит сам, а не слушает колонку.
      */
-    private fun isEchoOfLastAnswer(recognized: String): Boolean =
-        com.app.assistant.util.EchoFilter.isEcho(
+    private fun isEchoOfLastAnswer(recognized: String): Boolean {
+        // Окно считаем от ФАКТИЧЕСКОГО окончания речи, а текст сравниваем со всем, что
+        // прозвучало в ответе: фраз несколько, и эхо бывает от любой из них.
+        val sinceEnd = System.currentTimeMillis() - viewModel.lastSpeechEndedAtMs
+        val spoke = viewModel.spokenRecently.ifBlank { viewModel.lastSpokenText }
+        return com.app.assistant.util.EchoFilter.isEcho(
             recognized = recognized,
-            spoken = viewModel.lastSpokenText,
-            elapsedMs = System.currentTimeMillis() - viewModel.lastSpokenAtMs,
+            spoken = spoke,
+            elapsedMs = sinceEnd,
         )
+    }
 
     private fun startSpeechRecognition(isHandsFree: Boolean = false) {
         // Пока TTS говорит, новый цикл слушания не начинаем: иначе микрофон ловит

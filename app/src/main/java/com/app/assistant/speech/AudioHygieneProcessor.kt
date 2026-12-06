@@ -74,8 +74,16 @@ class AudioHygieneProcessor(
 
             recordingJob = scope.launch(Dispatchers.IO) {
                 val buffer = ShortArray(512)
+                // Первые 250 мс после старта записи — «карантин»: там ещё звучит хвост
+                // озвучки (буфер A2DP/SCO), и именно он попадал в распознавание как
+                // ответ человека (множественное эхо, 2026-12-06).
+                var skipSamples = (sampleRate * 0.25f).toInt()
                 while (isRecording) {
                     val read = record.read(buffer, 0, buffer.size)
+                    if (read > 0 && skipSamples > 0) {
+                        skipSamples -= read
+                        continue
+                    }
                     if (read > 0) {
                         // Convert Short samples to Float samples in range [-1.0, 1.0]
                         val floatSamples = FloatArray(read) { buffer[it] / 32768.0f }

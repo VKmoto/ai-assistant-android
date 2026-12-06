@@ -1008,9 +1008,46 @@ class MainViewModel(
     var lastSpokenAtMs: Long = 0L
         private set
 
+    /**
+     * Когда речь фактически закончилась (колбэк TTS isSpeaking=false), а не когда фраза
+     * была поставлена в очередь. Фильтр эха должен считать окно от этого момента:
+     * длинная фраза звучит 5–10 с, и эхо приходит уже «за окном», если считать от
+     * постановки (множественное эхо в диалоге 2026-12-06).
+     */
+    @Volatile
+    var lastSpeechEndedAtMs: Long = 0L
+        private set
+
+    /** Всё, что прозвучало в последнем ответе (для сравнения эха любой фразы). */
+    private val spokenBuffer = StringBuilder()
+
+    fun onTtsSpeaking(speaking: Boolean) {
+        setSpeaking(speaking)
+        if (!speaking) {
+            lastSpeechEndedAtMs = System.currentTimeMillis()
+        }
+    }
+
+    val spokenRecently: String
+        get() = synchronized(spokenBuffer) { spokenBuffer.toString() }
+
+    private fun rememberSpoken(text: String) {
+        synchronized(spokenBuffer) {
+            spokenBuffer.append(' ').append(text)
+            if (spokenBuffer.length > 2000) {
+                spokenBuffer.delete(0, spokenBuffer.length - 2000)
+            }
+        }
+    }
+
     internal fun speakResponse(plaintext: String, queueMode: Int = 0) {
         lastSpokenText = plaintext
         lastSpokenAtMs = System.currentTimeMillis()
+        if (queueMode == 0) {
+            // Новый ответ — новый буфер; старый больше не может быть эхом.
+            synchronized(spokenBuffer) { spokenBuffer.setLength(0) }
+        }
+        rememberSpoken(plaintext)
         com.app.assistant.util.TtsTrace.add("vm", "speak len=${plaintext.length} q=$queueMode head=${plaintext.take(30)}")
         viewModelScope.launch {
             _uiEvent.send(UIEvent.SpeakText(plaintext, queueMode))

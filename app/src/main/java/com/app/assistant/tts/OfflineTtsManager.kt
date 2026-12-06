@@ -262,6 +262,8 @@ class OfflineTtsManager(
             // Пока звучим — медиа-маршрут: распознавание речи держит разговорный
             // режим, из-за которого звук уходил в динамик телефона, а не в колонку.
             var routeSaved: Int? = null
+            /** Сколько сэмплов уже отдано в трек — для точного ожидания конца. */
+            var writtenSamples = 0L
 
             try {
                 while (coroutineContext.isActive) {
@@ -312,6 +314,7 @@ class OfflineTtsManager(
                     // Пока писали, озвучку могли перезапустить (replay): тогда этот трек
                     // больше не наш, и молчим, иначе два голоса накладываются.
                     if (generation != playbackGeneration) break
+                    writtenSamples += audio.samples.size
                     // Write short samples to stream track
                     val startedWrite = System.currentTimeMillis()
                     activeTrack.write(audio.samples, 0, audio.samples.size, AudioTrack.WRITE_BLOCKING)
@@ -323,8 +326,16 @@ class OfflineTtsManager(
                     // If there is no more audio in the queue, and we are not generating more,
                     // we wait for the current audio block to finish playing before releasing the track.
                     if (audioQueue.isEmpty && !isGenerating && speechQueue.isEmpty) {
-                        val durationMs = (audio.samples.size.toDouble() / currentSampleRate * 1000).toLong()
-                        delay(durationMs)
+                        // Ждём РЕАЛЬНОГО проигрывания, а не расчётной длительности:
+                        // буфер AudioTrack и задержка Bluetooth добавляют 200–500 мс,
+                        // и по расчёту мы рапортовали «закончил» раньше времени.
+                        val target = writtenSamples
+                        val deadline = System.currentTimeMillis() + 3000
+                        while (activeTrack.playbackHeadPosition < target &&
+                            System.currentTimeMillis() < deadline
+                        ) {
+                            delay(20)
+                        }
 
                         // Check again to ensure no new audio arrived during the delay
                         if (audioQueue.isEmpty && !isGenerating && speechQueue.isEmpty) {
