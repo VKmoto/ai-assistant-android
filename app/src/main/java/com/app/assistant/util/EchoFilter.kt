@@ -32,6 +32,13 @@ object EchoFilter {
      */
     const val SHORT_WINDOW_MS = 8_000L
 
+    /**
+     * Совсем короткое окно для однословного обрывка: сразу после речи одиночное слово
+     * почти всегда — остаток озвучки (STT искажает его до неузнаваемого: «Назовите,
+     * что найти» → «Basion»), а не осмысленный вопрос человека.
+     */
+    const val SHORT_ECHO_MS = 2_500L
+
     fun isEcho(
         recognized: String,
         spoken: String,
@@ -45,6 +52,9 @@ object EchoFilter {
         // реально звучало: иначе можно съесть настоящий короткий ответ («да», «нет»).
         if (said.size == 1) {
             val word = said.first()
+            // Искажённый обрывок озвучки: одно слово средней длины сразу после речи.
+            if (elapsedMs <= SHORT_ECHO_MS && word.length in 4..10) return true
+            // Или слово, которое действительно звучало (без искажений).
             return elapsedMs <= SHORT_WINDOW_MS &&
                 word.length >= 5 &&
                 words(spoken).contains(word)

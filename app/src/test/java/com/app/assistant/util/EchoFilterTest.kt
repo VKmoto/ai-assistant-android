@@ -70,6 +70,11 @@ class EchoFilterTest {
     }
 
     @Test
+    fun `короткий осмысленный вопрос сразу после речи не фильтруется`() {
+        assertFalse(EchoFilter.isEcho("что", "Назовите, что найти.", elapsedMs = 1_000))
+    }
+
+    @Test
     fun `однословное эхо вне короткого окна не фильтруется`() {
         assertFalse(
             EchoFilter.isEcho(
