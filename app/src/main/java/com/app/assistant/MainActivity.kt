@@ -88,8 +88,12 @@ class MainActivity : ComponentActivity() {
         private const val BARGE_IN_RMS = 0.12f
         /** Сколько держится громкость, чтобы это считалось перебиванием (мс). */
         private const val BARGE_IN_HOLD_MS = 250L
+        /** Попытки отложенного старта слушания, пока TTS не замолчал. */
+        private const val MAX_LISTEN_RETRIES = 20
     }
     private var activeCollectionJob: kotlinx.coroutines.Job? = null
+    /** Попытки отложенного старта слушания, пока TTS не замолчал. */
+    private var listenRetries = 0
 
     private val screenCaptureLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
@@ -496,9 +500,27 @@ class MainActivity : ComponentActivity() {
         // Строгий half-duplex: пока звучит озвучка (в том числе «догуливающий» буфер
         // колонки), микрофон не включаем вовсе — иначе эхо снова станет «вопросом».
         if (textToSpeechManager.isSpeaking()) {
-            com.app.assistant.util.TtsTrace.add("activity", "listen deferred: TTS still speaking")
+            // Раньше здесь был простой return — и если isSpeaking() оставался true
+            // (флаг не сбросился, очередь не опустела), микрофон больше не включался
+            // НИКОГДА: «колонка перестала слушать совсем» (2026-12-06). Теперь
+            // повторяем попытку, пока речь не закончится.
+            if (listenRetries < MAX_LISTEN_RETRIES) {
+                listenRetries++
+                com.app.assistant.util.TtsTrace.add(
+                    "activity",
+                    "listen deferred: TTS still speaking (retry $listenRetries)",
+                )
+                lifecycleScope.launch {
+                    kotlinx.coroutines.delay(300)
+                    resumeHandsFreeListening()
+                }
+            } else {
+                com.app.assistant.util.TtsTrace.add("activity", "listen GAVE UP after retries")
+                listenRetries = 0
+            }
             return
         }
+        listenRetries = 0
         if (viewModel.isListening.value || viewModel.isVoiceProcessing.value) return
         // Ответ ещё стримится — это НЕ конец речи.
         //
