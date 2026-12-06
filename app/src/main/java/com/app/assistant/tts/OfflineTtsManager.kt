@@ -81,13 +81,6 @@ class OfflineTtsManager(
         // Префикс «[Имя]» есть только у ПЕРВОЙ фразы ответа. Если первая фраза почему-то
         // пришла без него (роутер обрезал, канал voice), ответ звучал дефолтным мужским
         // голосом (жалоба 2026-12-05). Тогда берём голос выбранного агента.
-        val name = VoiceResolver.agentName(item.text)
-        if (name != null) {
-            val id = settingsRepository.voiceIdForText(item.text, TtsEngine.PIPER)
-            responseVoiceId = id
-            com.app.assistant.util.TtsTrace.add("offline", "voice=prefix $name→$id")
-            return id
-        }
         responseVoiceId?.let {
             com.app.assistant.util.TtsTrace.add("offline", "voice=keep $it")
             return it

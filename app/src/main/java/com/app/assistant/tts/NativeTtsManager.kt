@@ -89,9 +89,10 @@ class NativeTtsManager(
         // Системный синтез тоже умеет разные голоса: выбираем тот, что привязан к
         // агенту в настройках, иначе — голос движка по умолчанию.
         val wanted = voiceIdOverride ?: responseVoiceId
-            ?: com.app.assistant.tts.VoiceResolver.agentName(text)?.let {
-                settingsRepository.voiceIdForText(text, TtsEngine.NATIVE).also { id -> responseVoiceId = id }
-            }
+            ?: settingsRepository.voiceIdForAgentName(
+                settingsRepository.getSelectedAgent(),
+                TtsEngine.NATIVE,
+            )
             ?: settingsRepository.getDefaultVoice(TtsEngine.NATIVE)
         if (wanted.isNotEmpty()) {
             tts?.voices?.firstOrNull { it.name == wanted }?.let { voice ->

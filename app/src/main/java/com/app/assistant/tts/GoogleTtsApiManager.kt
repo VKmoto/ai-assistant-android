@@ -133,7 +133,12 @@ class GoogleTtsApiManager(
         
         val voiceName = responseVoiceId
             ?: com.app.assistant.tts.VoiceResolver.agentName(text)?.let {
-                settingsRepository.voiceIdForText(text, TtsEngine.GOOGLE).also { id -> responseVoiceId = id }
+                // Голос диалога — по переключателю агента в чате (см. TtsEngineSelector):
+                // разбор префикса «[Имя]» давал разные голоса в одном ответе.
+                settingsRepository.voiceIdForAgentName(
+                    settingsRepository.getSelectedAgent(),
+                    TtsEngine.GOOGLE,
+                )?.also { id -> responseVoiceId = id }
             }
             ?: settingsRepository.getDefaultVoice(TtsEngine.GOOGLE).ifEmpty { "ru-RU-Wavenet-A" }
         val parts = voiceName.split("-")

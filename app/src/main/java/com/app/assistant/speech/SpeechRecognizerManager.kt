@@ -63,6 +63,10 @@ class SpeechRecognizerManager(
     @Volatile
     var speechStartTimestamp: Long = 0L
 
+    /** Запрошен ли SCO для микрофона колонки: старт записи ждёт готовности канала. */
+    @Volatile
+    private var bluetoothMicRequested = false
+
     private var audioHygieneProcessor: AudioHygieneProcessor? = null
     private var vadIntelligenceProcessor: VadIntelligenceProcessor? = null
     private var voiceStateMachine: VoiceStateMachine? = null
@@ -285,10 +289,28 @@ class SpeechRecognizerManager(
         }
     }
 
+    /**
+     * SCO поднимается асинхронно: если начать запись сразу, первые 200–500 мс уходят
+     * «в никуда» — владелец слышит, что распознан только конец фразы (2026-12-06).
+     * Ждём готовности канала, но не дольше 600 мс.
+     */
+    private suspend fun awaitBluetoothScoReady() {
+        if (!bluetoothMicRequested) return
+        val started = System.currentTimeMillis()
+        while (System.currentTimeMillis() - started < 600 && !audioManager.isBluetoothScoOn) {
+            kotlinx.coroutines.delay(40)
+        }
+        com.app.assistant.util.TtsTrace.add(
+            "route",
+            "sco ready=${audioManager.isBluetoothScoOn} wait=${System.currentTimeMillis() - started}ms",
+        )
+    }
+
     private fun startThreeLayerPipeline(isHandsFree: Boolean, listener: SpeechListener) {
         scope.launch {
             try {
                 cleanupSpeechRecognizer()
+                awaitBluetoothScoReady()
                 withContext(Dispatchers.IO) {
                     initVad()
                     val mode = settingsRepository.getSttMode()
@@ -527,6 +549,7 @@ class SpeechRecognizerManager(
             return
         }
         runCatching {
+            bluetoothMicRequested = true
             audioManager.startBluetoothSco()
             audioManager.isBluetoothScoOn = true
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

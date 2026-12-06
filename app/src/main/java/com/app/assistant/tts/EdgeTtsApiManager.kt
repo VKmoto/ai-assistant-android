@@ -85,13 +85,17 @@ class EdgeTtsApiManager(
 
     private fun resolveResponseVoice(item: SpeechItem): String {
         item.voiceIdOverride?.let { responseVoiceId = it; return it }
-        val name = com.app.assistant.tts.VoiceResolver.agentName(item.text)
-        if (name != null) {
-            val id = settingsRepository.voiceIdForText(item.text, TtsEngine.EDGE)
-            responseVoiceId = id
-            return id
+        // Голос диалога — по переключателю агента в чате, не по префиксу текста:
+        // префикс есть только у первой фразы, и остальные звучали дефолтом.
+        responseVoiceId?.let { return it }
+        settingsRepository.voiceIdForAgentName(
+            settingsRepository.getSelectedAgent(),
+            TtsEngine.EDGE,
+        )?.let {
+            responseVoiceId = it
+            return it
         }
-        return responseVoiceId ?: settingsRepository.getDefaultVoice(TtsEngine.EDGE)
+        return settingsRepository.getDefaultVoice(TtsEngine.EDGE)
     }
 
     private class SentenceStream(

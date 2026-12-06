@@ -65,8 +65,17 @@ class TtsEngineSelector(
             }
             else -> TtsEngine.NATIVE
         }
+        // Голос — ОДИН на диалог, по переключателю агента в чате (владелец 2026-12-06).
+        // Раньше он ещё разбирался из префикса «[Имя]» в тексте, и выходило дублирование:
+        // первая фраза с префиксом звучала голосом Масяни, а следующие (без префикса) —
+        // мужским дефолтом. Теперь префикс на голос не влияет.
         val resolvedVoice = voiceIdOverride
-            ?: runCatching { settingsRepository.voiceIdForText(text, engineForVoice) }.getOrNull()
+            ?: runCatching {
+                settingsRepository.voiceIdForAgentName(
+                    settingsRepository.getSelectedAgent(),
+                    engineForVoice,
+                )
+            }.getOrNull()
 
         val speakable = runCatching {
             com.app.assistant.util.SpeechTextNormalizer.normalize(
