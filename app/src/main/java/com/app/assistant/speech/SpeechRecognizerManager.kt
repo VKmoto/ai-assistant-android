@@ -190,7 +190,31 @@ class SpeechRecognizerManager(
         }
     }
 
+    /**
+     * Жёсткое «молчание»: пока TTS говорит, микрофон не должен работать вовсе.
+     * stop() для этого мало — он снимает pipeline, но распознаватель и VAD могут
+     * остаться и поймать эхо; здесь ставится флаг, блокирующий любой запуск.
+     */
+    @Volatile
+    private var micMuted = false
+
+    fun muteMicrophone() {
+        micMuted = true
+        Log.i("SpeechRecognizerManager", "[Listening] Microphone muted (TTS speaking)")
+        runCatching { speechRecognizer?.cancel() }
+        stopPipeline()
+        vad?.let { runCatching { it.reset() } }
+    }
+
+    fun unmuteMicrophone() {
+        micMuted = false
+    }
+
     fun startListening(isHandsFree: Boolean = false, listener: SpeechListener) {
+        if (micMuted) {
+            Log.i("SpeechRecognizerManager", "[Listening] startListening ignored: microphone muted")
+            return
+        }
         val mode = settingsRepository.getSttMode()
         Log.i("SpeechRecognizerManager", "[Listening] Start Listening requested. Hands-free: $isHandsFree, STT Mode: $mode")
         

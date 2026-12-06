@@ -171,8 +171,11 @@ class MainActivity : ComponentActivity() {
             viewModel.onTtsSpeaking(isSpeaking)
             // Пока говорим — микрофон не должен слушать ВООБЩЕ: ранее запущенная
             // запись продолжает работать и ловит эхо (сплошное эхо, 2026-12-06).
-            if (isSpeaking && ::speechRecognizerManager.isInitialized) {
-                speechRecognizerManager.stop()
+            if (::speechRecognizerManager.isInitialized) {
+                // Только запрет. Снимаем его исключительно в resumeHandsFreeListening:
+                // колбэк isSpeaking=false приходит МЕЖДУ фразами ответа, и если
+                // размьютить здесь, микрофон снова ловит следующую фразу.
+                if (isSpeaking) speechRecognizerManager.muteMicrophone()
             }
             if (::speechRecognizerManager.isInitialized) {
                 speechRecognizerManager.isTtsSpeaking = isSpeaking
@@ -522,6 +525,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 com.app.assistant.util.TtsTrace.add("activity", "listen GAVE UP after retries")
                 listenRetries = 0
+        speechRecognizerManager.unmuteMicrophone()
             }
             return
         }
@@ -655,6 +659,10 @@ class MainActivity : ComponentActivity() {
                         "activity",
                         "heard: ${recognizedText.take(80)}",
                     )
+                    // Записывать больше нечего — глушим немедленно. Раньше запись
+                    // продолжала слушать и подхватывала собственную озвучку
+                    // (сплошное эхо во время речи, 2026-12-06).
+                    speechRecognizerManager.muteMicrophone()
                     if (textToSpeechManager.isSpeaking()) {
                         com.app.assistant.util.TtsTrace.add(
                             "activity",
