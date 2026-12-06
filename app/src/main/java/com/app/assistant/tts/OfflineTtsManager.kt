@@ -317,7 +317,7 @@ class OfflineTtsManager(
                         activeTrack.addOnRoutingChangedListener({ track ->
                             com.app.assistant.util.TtsTrace.add(
                                 "offline",
-                                "route changed → ${com.app.assistant.util.AudioRouteInfo.trackedRoute(track)}",
+                                "route changed → ${com.app.assistant.util.AudioRouteInfo.trackedRoute(track as? AudioTrack)}",
                             )
                         }, null)
                     }

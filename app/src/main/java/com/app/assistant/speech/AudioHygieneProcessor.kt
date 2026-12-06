@@ -77,7 +77,13 @@ class AudioHygieneProcessor(
                 // Первые 250 мс после старта записи — «карантин»: там ещё звучит хвост
                 // озвучки (буфер A2DP/SCO), и именно он попадал в распознавание как
                 // ответ человека (множественное эхо, 2026-12-06).
-                var skipSamples = (sampleRate * 0.25f).toInt()
+                // На Bluetooth-колонке звук идёт с буфером больше, чем на динамике:
+                // карантин длиннее, пока колонка ещё «догуливает» (2026-12-06).
+                val quarantineMs = if (
+                    com.app.assistant.util.AudioRouteInfo.systemRoute(context)
+                        .startsWith("bluetooth")
+                ) 400 else 250
+                var skipSamples = (sampleRate * quarantineMs / 1000f).toInt()
                 while (isRecording) {
                     val read = record.read(buffer, 0, buffer.size)
                     if (read > 0 && skipSamples > 0) {

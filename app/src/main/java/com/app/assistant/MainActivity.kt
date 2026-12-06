@@ -493,6 +493,12 @@ class MainActivity : ComponentActivity() {
 
     private fun resumeHandsFreeListening() {
         if (!viewModel.isHandsFreeModeActive.value) return
+        // Строгий half-duplex: пока звучит озвучка (в том числе «догуливающий» буфер
+        // колонки), микрофон не включаем вовсе — иначе эхо снова станет «вопросом».
+        if (textToSpeechManager.isSpeaking()) {
+            com.app.assistant.util.TtsTrace.add("activity", "listen deferred: TTS still speaking")
+            return
+        }
         if (viewModel.isListening.value || viewModel.isVoiceProcessing.value) return
         // Ответ ещё стримится — это НЕ конец речи.
         //
