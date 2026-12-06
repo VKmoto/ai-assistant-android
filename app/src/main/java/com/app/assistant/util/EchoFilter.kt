@@ -26,6 +26,12 @@ object EchoFilter {
             .split(" ")
             .filter { it.length >= 3 }
 
+    /**
+     * Короткое окно для однословного эха: A2DP-колонка «догуливает» хвост, и от него
+     * распознаётся обрывок вроде «Basion.» (из «Назовите, что найти»), 2026-12-06.
+     */
+    const val SHORT_WINDOW_MS = 8_000L
+
     fun isEcho(
         recognized: String,
         spoken: String,
@@ -34,7 +40,15 @@ object EchoFilter {
     ): Boolean {
         if (elapsedMs > windowMs) return false
         val said = words(recognized)
-        if (said.size < 2) return false
+        if (said.isEmpty()) return false
+        // Одно слово фильтруем только в коротком окне и только если оно длинное и
+        // реально звучало: иначе можно съесть настоящий короткий ответ («да», «нет»).
+        if (said.size == 1) {
+            val word = said.first()
+            return elapsedMs <= SHORT_WINDOW_MS &&
+                word.length >= 5 &&
+                words(spoken).contains(word)
+        }
         val source = words(spoken)
         if (source.isEmpty()) return false
         val overlap = said.count { source.contains(it) }

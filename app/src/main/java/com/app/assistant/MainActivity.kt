@@ -176,7 +176,13 @@ class MainActivity : ComponentActivity() {
                 // 400 мс — компромисс: хвост успевает рассеяться, но разговор не
                 // выглядит так, будто ассистент «задумался» (просьба владельца 2026-12-06).
                 lifecycleScope.launch {
-                    kotlinx.coroutines.delay(400)
+                    // A2DP-колонка отдаёт звук с задержкой (буфер 200–500 мс): при
+                    // Bluetooth пауза больше, иначе микрофон ловит ещё звучащий хвост.
+                    val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                    val onBluetooth = audio.isBluetoothScoOn ||
+                        audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                            .any { it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+                    kotlinx.coroutines.delay(if (onBluetooth) 800 else 400)
                     resumeHandsFreeListening()
                 }
             }

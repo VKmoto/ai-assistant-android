@@ -53,7 +53,30 @@ class EchoFilterTest {
     }
 
     @Test
-    fun `слишком короткая реплика не фильтруется`() {
+    fun `короткий ответ человека не фильтруется`() {
         assertFalse(EchoFilter.isEcho("да", "да, слушаю", elapsedMs = 500))
+    }
+
+    @Test
+    fun `однословный обрывок озвучки считается эхом`() {
+        // Из «Назовите, что найти» колонка донесла до микрофона «Basion».
+        assertTrue(
+            EchoFilter.isEcho(
+                recognized = "Basion",
+                spoken = "Назовите, что найти.",
+                elapsedMs = 2_000,
+            ),
+        )
+    }
+
+    @Test
+    fun `однословное эхо вне короткого окна не фильтруется`() {
+        assertFalse(
+            EchoFilter.isEcho(
+                recognized = "Basion",
+                spoken = "Назовите, что найти.",
+                elapsedMs = 30_000,
+            ),
+        )
     }
 }
