@@ -471,11 +471,16 @@ class MainActivity : ComponentActivity() {
             "activity",
             "hands-free greeting: $text agent=$agent voice=${voiceId ?: "default"}",
         )
-        textToSpeechManager.speak(
-            text,
-            com.app.assistant.tts.TtsManager.QUEUE_FLUSH,
-            voiceId,
-        )
+        // Через speakResponse, а не напрямую в TTS: так обновляется lastSpokenText, и
+        // фильтр эха знает, что приветствие тоже было нашей речью (иначе Масяня
+        // принимала его хвост за вопрос, 2026-12-06).
+        viewModel.speakResponse(text, com.app.assistant.tts.TtsManager.QUEUE_FLUSH)
+        // Прогрев распознавания идёт ПАРАЛЛЕЛЬНО с приветствием: к моменту, когда
+        // человек начнёт говорить, VAD и модель уже готовы (иначе между приветствием
+        // и началом записи проходила лишняя секунда, 2026-12-06).
+        if (::speechRecognizerManager.isInitialized) {
+            speechRecognizerManager.preLoadModelAsync()
+        }
     }
 
     private fun resumeHandsFreeListening() {
@@ -600,6 +605,10 @@ class MainActivity : ComponentActivity() {
                 }
 
                 override fun onResults(recognizedText: String) {
+                    com.app.assistant.util.TtsTrace.add(
+                        "activity",
+                        "heard: ${recognizedText.take(80)}",
+                    )
                     // Эхо собственного ответа не должно становиться новым вопросом.
                     if (viewModel.isHandsFreeModeActive.value && isEchoOfLastAnswer(recognizedText)) {
                         com.app.assistant.util.TtsTrace.add(
