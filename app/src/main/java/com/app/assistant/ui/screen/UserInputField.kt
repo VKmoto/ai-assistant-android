@@ -156,7 +156,10 @@ fun UserInputField(
         run {
             val (dotColor, label) = when (connection) {
                 com.app.assistant.viewmodel.MainViewModel.Connection.ONLINE ->
-                    MaterialTheme.colorScheme.primary to null
+                    // Явный зелёный, а не primary: в палитре приложения primary —
+                    // приглушённо-коричневый, и точка читалась как «серая», хотя
+                    // связь была (жалоба владельца 2026-12-06).
+                    androidx.compose.ui.graphics.Color(0xFF2E7D32) to null
                 com.app.assistant.viewmodel.MainViewModel.Connection.OFFLINE ->
                     MaterialTheme.colorScheme.error to "нет связи"
                 else -> MaterialTheme.colorScheme.outline to null
@@ -167,7 +170,7 @@ fun UserInputField(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(8.dp)
                         .clip(CircleShape)
                         .background(dotColor),
                 )
