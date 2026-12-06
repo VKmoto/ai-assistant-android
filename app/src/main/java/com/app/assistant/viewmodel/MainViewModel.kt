@@ -37,8 +37,11 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import java.lang.reflect.Modifier
 import java.net.URI
@@ -898,6 +901,51 @@ class MainViewModel(
             )
         }
     }
+
+    /**
+     * Связь с сервером — для индикатора в строке общения.
+     *
+     * Опрос идёт постоянно (раз в 10 с): GET /v1/models — самый дешёвый запрос, который
+     * отвечает только при живом шлюзе. Владелец ждал ответа агента, а связи не было
+     * (2026-12-06), поэтому состояние должно быть видно ДО отправки, а не по ошибке.
+     */
+    enum class Connection { UNKNOWN, ONLINE, OFFLINE }
+
+    private val _connection = MutableStateFlow(Connection.UNKNOWN)
+    val connection: StateFlow<Connection> = _connection.asStateFlow()
+
+    private var healthJob: Job? = null
+
+    fun startHealthWatch() {
+        if (healthJob?.isActive == true) return
+        healthJob = viewModelScope.launch(Dispatchers.IO) {
+            while (isActive) {
+                val ok = probeServer()
+                _connection.value = if (ok) Connection.ONLINE else Connection.OFFLINE
+                delay(10_000)
+            }
+        }
+    }
+
+    private fun probeServer(): Boolean = runCatching {
+        val base = settingsRepository.getLlmCustomUrl()
+        val url = com.app.assistant.llm.LlmConfig.resolveModelsUrl(base) ?: return false
+        if (base.contains("example.com")) return false
+        val key = settingsRepository.getChatApiKey() ?: ""
+        val request = okhttp3.Request.Builder()
+            .url(url)
+            .apply { if (key.isNotBlank()) addHeader("Authorization", "Bearer $key") }
+            .get()
+            .build()
+        com.app.assistant.viewmodel.MainViewModelFactory.okHttpClient
+            .newBuilder()
+            .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+            .newCall(request)
+            .execute()
+            .use { it.isSuccessful }
+    }.getOrDefault(false)
 
     /**
      * Что и когда мы последний раз произносили.

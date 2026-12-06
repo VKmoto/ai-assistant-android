@@ -77,6 +77,8 @@ fun ChatLayout(
     onProcessQuestion: (FocusManager, SoftwareKeyboardController, Boolean) -> Unit,
     isTranslateEnabled: Boolean,
     onReplay: (String) -> Unit = {},
+    connection: com.app.assistant.viewmodel.MainViewModel.Connection =
+        com.app.assistant.viewmodel.MainViewModel.Connection.UNKNOWN,
     selectedAttachments: List<com.app.assistant.model.Attachment> = emptyList(),
     onRemoveAttachment: (com.app.assistant.model.Attachment) -> Unit = {},
     onAttachClick: (String) -> Unit = {},
@@ -357,6 +359,7 @@ fun ChatLayout(
                 } else {
                     if (keyboardController != null) {
                         UserInputField(
+                            connection = connection,
                             focusManager = focusManager,
                             keyboardController = keyboardController,
                             isSpeaking = isSpeaking,

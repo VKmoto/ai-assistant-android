@@ -216,6 +216,8 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // Индикатор связи в строке общения: постоянный лёгкий опрос сервера.
+        viewModel.startHealthWatch()
         setContent {
             SetupUI(
                 viewModel = viewModel,

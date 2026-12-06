@@ -127,6 +127,7 @@ fun SetupUI(
         val question by viewModel.question.collectAsState()
         val isTranslationEnabled by settingsViewModel.isTranslationEnabled.collectAsState()
         val isDeletingChat by viewModel.isDeletingChat.collectAsState()
+        val connection by viewModel.connection.collectAsState()
         val audioAmplitude by viewModel.audioAmplitude.collectAsState()
 
 
@@ -218,6 +219,7 @@ fun SetupUI(
                 question = question,
                 isTranslationEnabled = isTranslationEnabled,
                 onReplay = { text -> viewModel.replaySpeech(text) },
+                connection = connection,
                 isDeletingChat = isDeletingChat,
                 onDeleteGroupClick = { viewModel.deleteGroup(it) },
                 onGroupClick = { viewModel.loadMessagesFromGroup(it) },
@@ -292,6 +294,7 @@ fun ChatScreenContent(
     question: String,
     isTranslationEnabled: Boolean,
     onReplay: (String) -> Unit = {},
+    connection: MainViewModel.Connection = MainViewModel.Connection.UNKNOWN,
     isDeletingChat: Boolean,
     onGroupClick: (Long) -> Unit,
     onSettingsClick: () -> Unit,
@@ -439,6 +442,7 @@ fun ChatScreenContent(
                     onProcessQuestion = onProcessQuestion,
                     isTranslateEnabled = isTranslationEnabled,
                     onReplay = onReplay,
+                    connection = connection,
                     selectedAttachments = selectedAttachments,
                     onRemoveAttachment = onRemoveAttachment,
                     onAttachClick = onAttachClick,

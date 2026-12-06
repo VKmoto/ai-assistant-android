@@ -76,6 +76,9 @@ import kotlin.math.hypot
 @Composable
 @Suppress("ktlint:standard:function-naming")
 fun UserInputField(
+    /** Состояние связи с сервером: точка в строке общения. */
+    connection: com.app.assistant.viewmodel.MainViewModel.Connection =
+        com.app.assistant.viewmodel.MainViewModel.Connection.UNKNOWN,
     focusManager: androidx.compose.ui.focus.FocusManager,
     keyboardController: SoftwareKeyboardController,
     isSpeaking: Boolean,
@@ -146,6 +149,38 @@ fun UserInputField(
             .imePadding()
             .padding(8.dp)
     ) {
+        // Индикатор связи: одна точка, подпись — только когда связи нет.
+        // Он должен быть виден ДО отправки: владелец ждал ответа агента, а сервер
+        // был недоступен (2026-12-06).
+        run {
+            val (dotColor, label) = when (connection) {
+                com.app.assistant.viewmodel.MainViewModel.Connection.ONLINE ->
+                    MaterialTheme.colorScheme.primary to null
+                com.app.assistant.viewmodel.MainViewModel.Connection.OFFLINE ->
+                    MaterialTheme.colorScheme.error to "нет связи"
+                else -> MaterialTheme.colorScheme.outline to null
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(dotColor),
+                )
+                if (label != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = dotColor,
+                    )
+                }
+            }
+        }
+
         if (selectedAttachments.isNotEmpty()) {
             AttachmentPreviewList(
                 attachments = selectedAttachments,
