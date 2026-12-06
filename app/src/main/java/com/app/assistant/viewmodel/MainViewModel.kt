@@ -937,8 +937,19 @@ class MainViewModel(
         }
     }
 
-    private fun probeServer(): Boolean = runCatching {
-        val base = settingsRepository.getLlmCustomUrl()
+    private fun probeServer(): Boolean {
+        val direct = probeUrl(settingsRepository.getLlmCustomUrl())
+        if (direct) return true
+        // Основной домен не ответил — индикатор должен показать связь, если жив запасной:
+        // именно туда уйдёт запрос.
+        val fallback = com.app.assistant.llm.LlmEndpoints.fallbackFor(
+            settingsRepository.getLlmCustomUrl(),
+        ) ?: return false
+        return probeUrl(fallback)
+    }
+
+    private fun probeUrl(rawUrl: String): Boolean = runCatching {
+        val base = rawUrl
         val url = com.app.assistant.llm.LlmConfig.resolveModelsUrl(base) ?: return false
         if (base.contains("example.com")) return false
         val key = settingsRepository.getChatApiKey() ?: ""

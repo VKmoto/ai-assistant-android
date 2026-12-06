@@ -44,6 +44,19 @@ class FlexibleLlmAdapter(
      * На плохой сети (VPN/мобильный оператор) 60 секунд ожидания TCP бессмысленны:
      * лучше быстро упасть, повторить и показать честное «нет связи».
      */
+    /** Запрос на запасной адрес: одна попытка, если основной домен не отвечает. */
+    private fun executeFallback(request: Request): okhttp3.Response? {
+        val fallback = LlmEndpoints.fallbackFor(request.url.toString()) ?: return null
+        return runCatching {
+            Log.i("FlexibleLlmAdapter", "retrying via fallback endpoint")
+            val alt = request.newBuilder()
+                .url(fallback)
+                .header("Host", fallback.substringAfter("://").substringBefore("/"))
+                .build()
+            llmClient.newCall(alt).execute()
+        }.onFailure { Log.w("FlexibleLlmAdapter", "fallback failed: ${it.message}") }.getOrNull()
+    }
+
     private val llmClient: OkHttpClient by lazy {
         client.newBuilder()
             .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
@@ -66,6 +79,7 @@ class FlexibleLlmAdapter(
                 if (attempt < backoffMs.size - 1) Thread.sleep(backoffMs[attempt])
             }
         }
+        executeFallback(request)?.let { return it }
         throw lastError ?: IOException("request failed")
     }
 
